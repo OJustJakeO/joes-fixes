@@ -11,6 +11,7 @@ import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
 import uk.joesfixes.features.ContainerFeatures;
 import uk.joesfixes.features.CoreFeatures;
+import uk.joesfixes.features.DispenserFeatures;
 import uk.joesfixes.features.DragonFeature;
 import uk.joesfixes.features.MendingFeature;
 import uk.joesfixes.features.PlacementFeatures;
@@ -35,6 +36,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ContainerFeatures(this), this);
         getServer().getPluginManager().registerEvents(new PortalFeature(this), this);
         getServer().getPluginManager().registerEvents(new PlacementFeatures(this), this);
+        getServer().getPluginManager().registerEvents(new DispenserFeatures(this), this);
         mendingFeature = new MendingFeature(this);
         getServer().getPluginManager().registerEvents(mendingFeature, this);
         specialBreakCommand = new SpecialBreakCommand(this);
