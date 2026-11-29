@@ -85,9 +85,13 @@ public final class ClaimFeatures implements Listener {
         if (!(event.getBlock().getState() instanceof Chest chest) || chest.getLootTable() == null) return;
         Object claim = claimAt(event.getBlock().getLocation());
         if (claim == null) return;
+        if (claim == LookupFailure.INSTANCE) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "Claim ownership could not be verified; chest breaking is blocked for safety.");
+            return;
+        }
         UUID owner = ownerId(claim);
-        if (owner != null && !owner.equals(event.getPlayer().getUniqueId())
-                && !event.getPlayer().hasPermission("griefprevention.ignoreclaims")) {
+        if (owner == null || !owner.equals(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "Only this claim's owner can break naturally generated loot chests.");
         }
@@ -105,7 +109,12 @@ public final class ClaimFeatures implements Listener {
         if (name == null || !isProtectedName(name)) return;
         if (!plugin.getConfig().getBoolean("features.named-mob-claim-protection", true)) return;
         Object claim = claimAt(mob.getLocation());
-        if (claim == null || player.hasPermission("griefprevention.ignoreclaims")) return;
+        if (claim == null) return;
+        if (claim == LookupFailure.INSTANCE) {
+            event.setCancelled(true);
+            player.sendMessage(org.bukkit.ChatColor.RED + "Claim permissions could not be verified; this named mob is protected for safety.");
+            return;
+        }
         try {
             Method allowAccess = claim.getClass().getMethod("allowAccess", Player.class);
             Object denial = allowAccess.invoke(claim, player);
@@ -135,10 +144,12 @@ public final class ClaimFeatures implements Listener {
             Method getClaim = dataStore.getClass().getMethod("getClaimAt", org.bukkit.Location.class, boolean.class, Class.forName("me.ryanhamshire.GriefPrevention.Claim"));
             return getClaim.invoke(dataStore, location, true, null);
         } catch (ReflectiveOperationException ex) {
-            plugin.getLogger().warning("GriefPrevention API lookup failed: " + ex.getMessage());
-            return null;
+            plugin.getLogger().warning("GriefPrevention API lookup failed; claim-sensitive action will fail closed: " + ex.getMessage());
+            return LookupFailure.INSTANCE;
         }
     }
+
+    private enum LookupFailure { INSTANCE }
 
     private UUID ownerId(Object claim) {
         try {
