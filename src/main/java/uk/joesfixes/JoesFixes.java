@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import uk.joesfixes.commands.SpecialBreakCommand;
+import uk.joesfixes.features.BeaconFeature;
 import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
 import uk.joesfixes.features.ContainerFeatures;
@@ -37,6 +38,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new PortalFeature(this), this);
         getServer().getPluginManager().registerEvents(new PlacementFeatures(this), this);
         getServer().getPluginManager().registerEvents(new DispenserFeatures(this), this);
+        getServer().getPluginManager().registerEvents(new BeaconFeature(this), this);
         mendingFeature = new MendingFeature(this);
         getServer().getPluginManager().registerEvents(mendingFeature, this);
         specialBreakCommand = new SpecialBreakCommand(this);
