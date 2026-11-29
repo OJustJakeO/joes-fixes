@@ -33,7 +33,7 @@ public final class SpecialBreakCommand {
             player.sendMessage(ChatColor.RED + "You must own the claim containing this block to use this command.");
             return true;
         }
-        boolean broken = target.breakNaturally(player.getInventory().getItemInMainHand());
+        boolean broken = player.breakBlock(target);
         if (broken) player.sendMessage(ChatColor.GREEN + "Special block broken.");
         else player.sendMessage(ChatColor.RED + "That block could not be broken.");
         return true;
