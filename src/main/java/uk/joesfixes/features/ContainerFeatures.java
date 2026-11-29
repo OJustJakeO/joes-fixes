@@ -162,6 +162,8 @@ public final class ContainerFeatures implements Listener {
                 && barrel.getPersistentDataContainer().has(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
     }
 
+    public void saveAll() { autosaveOpenBarrels(); }
+
     private void autosaveOpenBarrels() {
         for (LargeBarrelHolder holder : openBarrels.values()) saveBarrel(holder);
     }
