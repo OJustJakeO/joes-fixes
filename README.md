@@ -24,7 +24,7 @@ Do not replace the JAR while the server is running.
 
 This review fixed or tightened several high-risk areas:
 
-- 54-slot barrels now use one shared inventory per barrel, stage saves atomically, keep normal-sized data inline and move oversized data to the plugin's own files, autosave every 5 seconds, save on plugin shutdown, refuse to open unreadable data, block breaking while viewers are using them, and preserve stored contents against explosions. Hopper transfers are stopped while the custom inventory is open.
+- 54-slot barrels now use one shared inventory per barrel, stage saves atomically, store all 54-slot contents in atomic plugin data files rather than chunk NBT, autosave every 5 seconds, save on plugin shutdown, refuse to open unreadable data, block breaking while viewers are using them, and preserve stored contents against explosions. Hopper transfers are stopped while the custom inventory is open.
 - Personal loot inventories use separate atomic files in the plugin data folder (migrating legacy chest PDC data), autosave, save on plugin shutdown, refuse to overwrite unreadable data, block chest breaking while a personal loot view is open, and protect saved personal-loot chests from explosions. Hoppers cannot access single personal-loot chests.
 - Double chests are left to vanilla handling by the per-player loot feature to avoid storing a combined inventory on only one half.
 - Named public containers/villagers use GriefPrevention's permission-check event instead of clearing a cancelled interaction; other plugin cancellations are preserved.
