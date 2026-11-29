@@ -21,6 +21,8 @@ limits:
     window-seconds: 60
   pet-unclaim-days: 60
 
+structure-respawn-interval-seconds: 600
+
 dragon:
   drops:
     elytra: 30
