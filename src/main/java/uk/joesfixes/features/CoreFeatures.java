@@ -23,66 +23,53 @@ public final class CoreFeatures implements Listener {
     private final JavaPlugin plugin;
     private final NamespacedKey invisibleFrame;
     private final NamespacedKey lockedFrameRotation;
+    private final NamespacedKey silencedByName;
 
     public CoreFeatures(JavaPlugin plugin) {
         this.plugin = plugin;
         invisibleFrame = new NamespacedKey(plugin, "frame_invisible");
         lockedFrameRotation = new NamespacedKey(plugin, "frame_rotation_locked");
+        silencedByName = new NamespacedKey(plugin, "silenced_by_name");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void silkTouchGlowLichen(BlockBreakEvent event) {
         if (event.getBlock().getType() != Material.GLOW_LICHEN) return;
-        if (!event.getPlayer().getInventory().getItemInMainHand()
-                .containsEnchantment(org.bukkit.enchantments.Enchantment.SILK_TOUCH)) return;
+        if (!event.getPlayer().getInventory().getItemInMainHand().containsEnchantment(org.bukkit.enchantments.Enchantment.SILK_TOUCH)) return;
         event.setDropItems(false);
-        event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(),
-                new ItemStack(Material.GLOW_LICHEN));
+        event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(), new ItemStack(Material.GLOW_LICHEN));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void frameSpecialItems(PlayerInteractEntityEvent event) {
         if (!(event.getRightClicked() instanceof org.bukkit.entity.ItemFrame frame)) return;
-        ItemStack held = event.getHand() == EquipmentSlot.HAND
-                ? event.getPlayer().getInventory().getItemInMainHand()
-                : event.getPlayer().getInventory().getItemInOffHand();
-
+        ItemStack held = event.getHand() == EquipmentSlot.HAND ? event.getPlayer().getInventory().getItemInMainHand() : event.getPlayer().getInventory().getItemInOffHand();
         if (held.getType() == Material.DIAMOND) {
-            event.setCancelled(true);
-            toggleFrame(frame, invisibleFrame, true);
-            consumeOne(held);
+            event.setCancelled(true); toggleFrame(frame, invisibleFrame, true); consumeOne(held);
         } else if (held.getType() == Material.SLIME_BALL) {
-            event.setCancelled(true);
-            toggleFrame(frame, lockedFrameRotation, false);
-            consumeOne(held);
+            event.setCancelled(true); toggleFrame(frame, lockedFrameRotation, false); consumeOne(held);
         }
     }
 
     private void toggleFrame(org.bukkit.entity.ItemFrame frame, NamespacedKey key, boolean visibility) {
         var pdc = frame.getPersistentDataContainer();
         boolean enable = !pdc.has(key, PersistentDataType.BYTE);
-        if (enable) pdc.set(key, PersistentDataType.BYTE, (byte) 1);
-        else pdc.remove(key);
+        if (enable) pdc.set(key, PersistentDataType.BYTE, (byte) 1); else pdc.remove(key);
         if (visibility) frame.setVisible(!enable);
-        frame.getWorld().playSound(frame.getLocation(), org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_CHIME,
-                0.6f, enable ? 1.4f : 0.9f);
+        frame.getWorld().playSound(frame.getLocation(), org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f, enable ? 1.4f : 0.9f);
     }
 
     private void consumeOne(ItemStack item) {
-        if (item.getAmount() <= 1) item.setAmount(0);
-        else item.setAmount(item.getAmount() - 1);
+        if (item.getAmount() <= 1) item.setAmount(0); else item.setAmount(item.getAmount() - 1);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void preventLockedFrameRotation(PlayerInteractEvent event) {
         Block clicked = event.getClickedBlock();
         if (clicked == null || !clicked.getType().name().contains("ITEM_FRAME")) return;
-        for (Entity entity : clicked.getWorld().getNearbyEntities(clicked.getLocation().add(0.5, 0.5, 0.5),
-                0.8, 0.8, 0.8)) {
-            if (entity instanceof org.bukkit.entity.ItemFrame frame
-                    && frame.getPersistentDataContainer().has(lockedFrameRotation, PersistentDataType.BYTE)) {
-                event.setCancelled(true);
-                return;
+        for (Entity entity : clicked.getWorld().getNearbyEntities(clicked.getLocation().add(0.5, 0.5, 0.5), 0.8, 0.8, 0.8)) {
+            if (entity instanceof org.bukkit.entity.ItemFrame frame && frame.getPersistentDataContainer().has(lockedFrameRotation, PersistentDataType.BYTE)) {
+                event.setCancelled(true); return;
             }
         }
     }
@@ -90,29 +77,30 @@ public final class CoreFeatures implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void applyMobNameRules(PlayerInteractEntityEvent event) {
         if (!(event.getRightClicked() instanceof LivingEntity mob)) return;
-        ItemStack held = event.getHand() == EquipmentSlot.HAND
-                ? event.getPlayer().getInventory().getItemInMainHand()
-                : event.getPlayer().getInventory().getItemInOffHand();
+        ItemStack held = event.getHand() == EquipmentSlot.HAND ? event.getPlayer().getInventory().getItemInMainHand() : event.getPlayer().getInventory().getItemInOffHand();
         if (held.getType() != Material.NAME_TAG) return;
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!mob.isValid() || mob.getCustomName() == null) return;
             String name = mob.getCustomName().trim().toLowerCase(java.util.Locale.ROOT);
-            if (plugin.getConfig().getBoolean("features.named-mob-silencing", true)
-                    && isSilenceName(name)) {
+            var pdc = mob.getPersistentDataContainer();
+            if (plugin.getConfig().getBoolean("features.named-mob-silencing", true) && isSilenceName(name)) {
                 mob.setSilent(true);
-                if (mob instanceof org.bukkit.entity.Wither) mob.setCustomNameVisible(false);
+                pdc.set(silencedByName, PersistentDataType.BYTE, (byte) 1);
+                mob.setCustomNameVisible(false);
+                if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) wither.getBossBar().setVisible(false);
+            } else if (pdc.has(silencedByName, PersistentDataType.BYTE)) {
+                mob.setSilent(false);
+                pdc.remove(silencedByName);
+                if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) wither.getBossBar().setVisible(true);
             }
-            if (plugin.getConfig().getBoolean("features.named-mob-baby-lock", true)
-                    && name.equals("baby") && mob instanceof org.bukkit.entity.Ageable ageable) {
-                ageable.setBaby();
-                ageable.setAgeLock(true);
+            if (plugin.getConfig().getBoolean("features.named-mob-baby-lock", true) && name.equals("baby") && mob instanceof org.bukkit.entity.Ageable ageable) {
+                ageable.setBaby(); ageable.setAgeLock(true);
             }
         });
     }
 
     private boolean isSilenceName(String name) {
-        return name.equals("muted") || name.equals("silenced") || name.equals("silent")
-                || name.equals("silence me");
+        return name.equals("muted") || name.equals("silenced") || name.equals("silent") || name.equals("silence me");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -127,8 +115,7 @@ public final class CoreFeatures implements Listener {
         if (event.getItem().getType() != Material.GLOW_BERRIES) return;
         Player player = event.getPlayer();
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (player.isOnline()) player.addPotionEffect(new org.bukkit.potion.PotionEffect(
-                    org.bukkit.potion.PotionEffectType.GLOWING, 200, 0, true, true));
+            if (player.isOnline()) player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.GLOWING, 200, 0, true, true));
         });
     }
 }
