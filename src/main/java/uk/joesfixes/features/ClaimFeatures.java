@@ -95,7 +95,12 @@ public final class ClaimFeatures implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void protectNamedMobsInClaims(EntityDamageByEntityEvent event) {
-        if (!(event.getEntity() instanceof LivingEntity mob) || !(event.getDamager() instanceof Player player)) return;
+        if (!(event.getEntity() instanceof LivingEntity mob)) return;
+        Player player = null;
+        if (event.getDamager() instanceof Player direct) player = direct;
+        else if (event.getDamager() instanceof org.bukkit.entity.Projectile projectile
+                && projectile.getShooter() instanceof Player shooter) player = shooter;
+        if (player == null) return;
         String name = mob.getCustomName();
         if (name == null || !isProtectedName(name)) return;
         if (!plugin.getConfig().getBoolean("features.named-mob-claim-protection", true)) return;
