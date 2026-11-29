@@ -11,6 +11,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
@@ -141,6 +143,23 @@ public final class ContainerFeatures implements Listener {
             }
             openBarrels.remove(key);
         });
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void protectLargeBarrelsFromEntityExplosions(EntityExplodeEvent event) {
+        event.blockList().removeIf(this::isCustomBarrel);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void protectLargeBarrelsFromBlockExplosions(BlockExplodeEvent event) {
+        event.blockList().removeIf(this::isCustomBarrel);
+    }
+
+    private boolean isCustomBarrel(Block block) {
+        if (block.getType() != Material.BARREL) return false;
+        if (openBarrels.containsKey(key(block))) return true;
+        return block.getState() instanceof Barrel barrel
+                && barrel.getPersistentDataContainer().has(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
     }
 
     private void autosaveOpenBarrels() {
