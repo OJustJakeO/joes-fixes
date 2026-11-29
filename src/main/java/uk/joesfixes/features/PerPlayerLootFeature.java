@@ -47,6 +47,7 @@ public final class PerPlayerLootFeature implements Listener {
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Block block = event.getClickedBlock();
         if (block == null || !(block.getState() instanceof Chest chest) || chest.getLootTable() == null) return;
+        if (chest.getInventory().getSize() != 27) return; // Keep double chests on vanilla handling; one PDC cannot safely represent both halves.
         event.setCancelled(true);
         Player player = event.getPlayer();
         String activeKey = activeKey(block, player.getUniqueId());
@@ -93,8 +94,8 @@ public final class PerPlayerLootFeature implements Listener {
     public void savePlayerLootOnClose(InventoryCloseEvent event) {
         if (!(event.getInventory().getHolder() instanceof PlayerLootHolder holder)) return;
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            save(holder);
-            if (holder.getInventory().getViewers().isEmpty()) active.remove(activeKey(holder.block(), holder.playerId()), holder);
+            boolean saved = save(holder);
+            if (saved && holder.getInventory().getViewers().isEmpty()) active.remove(activeKey(holder.block(), holder.playerId()), holder);
         });
     }
 
