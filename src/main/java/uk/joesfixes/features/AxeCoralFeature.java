@@ -70,7 +70,7 @@ public final class AxeCoralFeature implements Listener {
 
     private boolean isCoral(Material material) {
         String name = material.name();
-        return name.contains("CORAL") && (name.endsWith("_CORAL_BLOCK") || name.endsWith("_CORAL_FAN") || name.endsWith("_CORAL_WALL_FAN"));
+        return name.contains("CORAL") && (name.endsWith("_CORAL_BLOCK") || name.endsWith("_CORAL_FAN") || name.endsWith("_CORAL_WALL_FAN") || name.endsWith("_CORAL"));
     }
 
     private Block findCoralAnchor(Block clicked) {
