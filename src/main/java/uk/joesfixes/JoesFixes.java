@@ -6,6 +6,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
+import uk.joesfixes.commands.SpecialBreakCommand;
 import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
 import uk.joesfixes.features.CoreFeatures;
@@ -17,6 +18,7 @@ import uk.joesfixes.features.WorldFeatures;
 
 public final class JoesFixes extends JavaPlugin {
     private MendingFeature mendingFeature;
+    private SpecialBreakCommand specialBreakCommand;
 
     @Override
     public void onEnable() {
@@ -29,12 +31,20 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SpawnRules(this), this);
         mendingFeature = new MendingFeature(this);
         getServer().getPluginManager().registerEvents(mendingFeature, this);
+        specialBreakCommand = new SpecialBreakCommand(this);
         RecipeFeatures.register(this);
         getLogger().info("Joe's Fix's enabled for Paper 26.3.");
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("iwanttobreakthisblock")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("This command can only be used in-game.");
+                return true;
+            }
+            return specialBreakCommand.execute(player);
+        }
         if (command.getName().equalsIgnoreCase("sneakclickmending")) {
             if (!(sender instanceof Player player)) {
                 sender.sendMessage("This command can only be used in-game.");
