@@ -8,6 +8,7 @@ import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
@@ -39,10 +40,13 @@ public final class VillagerAIRestriction implements Listener {
     }
 
     @EventHandler
-    public void onNearbyBlockBreak(BlockBreakEvent event) { updateNearby(event.getBlock()); }
+    public void onNearbyBlockBreak(BlockBreakEvent event) { plugin.getServer().getScheduler().runTask(plugin, () -> updateNearby(event.getBlock())); }
 
     @EventHandler
-    public void onNearbyBlockPlace(BlockPlaceEvent event) { updateNearby(event.getBlockPlaced()); }
+    public void onNearbyBlockPlace(BlockPlaceEvent event) { plugin.getServer().getScheduler().runTask(plugin, () -> updateNearby(event.getBlockPlaced())); }
+
+    @EventHandler
+    public void onNearbyPhysics(BlockPhysicsEvent event) { plugin.getServer().getScheduler().runTask(plugin, () -> updateNearby(event.getBlock())); }
 
     private void updateNearby(Block block) {
         for (Entity entity : block.getWorld().getNearbyEntities(block.getLocation().add(.5,.5,.5), 3, 3, 3))
