@@ -14,8 +14,14 @@ commands:
     description: Toggle sneak-click mending
     usage: /sneakclickmending
     permission: joesfixes.mending
+  iwanttobreakthisblock:
+    description: Break an approved special natural block in your own claim
+    usage: /iwanttobreakthisblock
+    permission: joesfixes.specialbreak
 permissions:
   joesfixes.admin:
     default: op
   joesfixes.mending:
+    default: true
+  joesfixes.specialbreak:
     default: true
