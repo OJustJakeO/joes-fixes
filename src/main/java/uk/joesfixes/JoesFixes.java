@@ -34,6 +34,7 @@ public final class JoesFixes extends JavaPlugin {
     private SpecialBreakCommand specialBreakCommand;
     private ContainerFeatures containerFeatures;
     private PerPlayerLootFeature perPlayerLootFeature;
+    private VillagerAIRestriction villagerAIRestriction;
 
     @Override
     public void onEnable() {
@@ -57,7 +58,8 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new MiscFeatures(this), this);
         getServer().getPluginManager().registerEvents(new ServerRestrictions(this), this);
         getServer().getPluginManager().registerEvents(new AxeCoralFeature(this), this);
-        getServer().getPluginManager().registerEvents(new VillagerAIRestriction(this), this);
+        villagerAIRestriction = new VillagerAIRestriction(this);
+        getServer().getPluginManager().registerEvents(villagerAIRestriction, this);
         TurtleDayFeature turtleFeature = new TurtleDayFeature(this);
         getServer().getPluginManager().registerEvents(turtleFeature, this);
         turtleFeature.scanLoadedChunks();
@@ -73,6 +75,7 @@ public final class JoesFixes extends JavaPlugin {
     public void onDisable() {
         if (containerFeatures != null) containerFeatures.saveAll();
         if (perPlayerLootFeature != null) perPlayerLootFeature.saveAll();
+        if (villagerAIRestriction != null) villagerAIRestriction.restoreAll();
         RecipeFeatures.unregister(this);
     }
 
