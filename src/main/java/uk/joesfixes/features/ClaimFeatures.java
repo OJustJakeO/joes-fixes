@@ -11,6 +11,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.block.Action;
 import org.bukkit.persistence.PersistentDataType;
@@ -31,6 +32,12 @@ public final class ClaimFeatures implements Listener {
         BlockState state = event.getClickedBlock().getState();
         if (!(state instanceof Container container) || container.getCustomName() == null) return;
         if (container.getCustomName().trim().equalsIgnoreCase("public")) event.setCancelled(false);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void publicVillagerBypass(PlayerInteractEntityEvent event) {
+        if (event.getRightClicked() instanceof org.bukkit.entity.Villager villager
+                && villager.getCustomName() != null && villager.getCustomName().trim().equalsIgnoreCase("public")) event.setCancelled(false);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
