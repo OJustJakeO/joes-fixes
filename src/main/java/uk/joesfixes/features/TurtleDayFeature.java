@@ -23,10 +23,9 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class TurtleDayFeature implements Listener, Runnable {
     private record EggPosition(UUID world, int x, int y, int z) {}
-    private final JavaPlugin plugin;
     private final Set<EggPosition> tracked = new HashSet<>();
 
-    public TurtleDayFeature(JavaPlugin plugin) { this.plugin = plugin; }
+    public TurtleDayFeature(JavaPlugin plugin) {}
 
     public void scanLoadedChunks() {
         for (World world : Bukkit.getWorlds()) for (Chunk chunk : world.getLoadedChunks()) scanChunk(chunk);
@@ -83,7 +82,7 @@ public final class TurtleDayFeature implements Listener, Runnable {
                     if (entity instanceof Ageable ageable) ageable.setBaby();
                 }
                 block.setType(Material.AIR, false);
-                world.playSound(block.getLocation(), org.bukkit.Sound.ENTITY_TURTLE_HATCH_EGG, 1f, 1f);
+                world.playSound(block.getLocation(), org.bukkit.Sound.ENTITY_TURTLE_EGG_HATCH, 1f, 1f);
                 iterator.remove();
             }
         }
