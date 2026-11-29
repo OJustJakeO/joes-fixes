@@ -76,14 +76,14 @@ public final class ContainerFeatures implements Listener {
             } catch (IOException | ClassNotFoundException ex) {
                 plugin.getLogger().warning("Could not load 54-slot barrel inventory: " + ex.getMessage());
             }
+            var overflow = inventory.addItem(barrel.getInventory().getContents());
+            overflow.values().forEach(item -> barrel.getWorld().dropItemNaturally(barrel.getLocation(), item));
         } else {
             ItemStack[] original = barrel.getInventory().getContents();
             ItemStack[] expanded = new ItemStack[54];
             System.arraycopy(original, 0, expanded, 0, Math.min(original.length, 27));
             inventory.setContents(expanded);
         }
-        var overflow = inventory.addItem(barrel.getInventory().getContents());
-        overflow.values().forEach(item -> barrel.getWorld().dropItemNaturally(barrel.getLocation(), item));
         barrel.getInventory().clear();
         barrel.update(true, false);
     }
