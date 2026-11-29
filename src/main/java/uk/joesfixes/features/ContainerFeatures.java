@@ -28,12 +28,20 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
 public final class ContainerFeatures implements Listener {
+    private static final int MAX_INLINE_BARREL_BYTES = 512 * 1024;
+    private static final int MAX_BARREL_FILE_BYTES = 16 * 1024 * 1024;
+    private static final byte[] EXTERNAL_MARKER = "JFX_BARREL_EXTERNAL_54_V1".getBytes(StandardCharsets.UTF_8);
     private final JavaPlugin plugin;
     private final NamespacedKey barrelContentsKey;
     private final Map<String, LargeBarrelHolder> openBarrels = new HashMap<>();
@@ -60,6 +68,14 @@ public final class ContainerFeatures implements Listener {
                     Component.text(barrel.getCustomName() == null ? "Large Barrel" : barrel.getCustomName()));
             holder.setInventory(inventory);
             byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
+            if (isExternalMarker(bytes)) {
+                try { bytes = readBarrelFile(block); }
+                catch (IOException ex) {
+                    plugin.getLogger().severe("Could not read external large barrel data at " + block.getLocation() + ": " + ex.getMessage());
+                    event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel's external save could not be read; its contents were preserved.");
+                    return;
+                }
+            }
             if (bytes != null) {
                 if (!deserialize(bytes, inventory)) {
                     plugin.getLogger().severe("Large barrel data could not be decoded at " + block.getLocation() + "; refusing to open it to prevent item loss.");
@@ -113,6 +129,14 @@ public final class ContainerFeatures implements Listener {
         }
         if (event.getBlock().getState() instanceof Barrel barrel) {
             byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
+            if (isExternalMarker(bytes)) {
+                try { bytes = readBarrelFile(event.getBlock()); }
+                catch (IOException ex) {
+                    event.setCancelled(true);
+                    event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel's external save is unreadable; breaking it is blocked.");
+                    return;
+                }
+            }
             if (bytes != null) {
                 Inventory decoded = Bukkit.createInventory(null, 54);
                 if (!deserialize(bytes, decoded)) {
@@ -129,6 +153,10 @@ public final class ContainerFeatures implements Listener {
         String key = key(event.getBlock());
         LargeBarrelHolder holder = openBarrels.get(key);
         byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
+        if (isExternalMarker(bytes)) {
+            try { bytes = readBarrelFile(event.getBlock()); }
+            catch (IOException ex) { return; }
+        }
         if (holder == null && bytes == null) return;
 
         Inventory contents = Bukkit.createInventory(null, 54);
@@ -144,6 +172,7 @@ public final class ContainerFeatures implements Listener {
                 if (item != null && !item.getType().isAir()) event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(), item);
             }
             for (ItemStack item : overflowItems) event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(), item);
+            deleteBarrelFile(event.getBlock());
             openBarrels.remove(key);
         });
     }
@@ -161,6 +190,7 @@ public final class ContainerFeatures implements Listener {
     private boolean isCustomBarrel(Block block) {
         if (block.getType() != Material.BARREL) return false;
         if (openBarrels.containsKey(key(block))) return true;
+        if (barrelFile(block).exists()) return true;
         return block.getState() instanceof Barrel barrel
                 && barrel.getPersistentDataContainer().has(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
     }
@@ -178,13 +208,53 @@ public final class ContainerFeatures implements Listener {
             try (org.bukkit.util.io.BukkitObjectOutputStream out = new org.bukkit.util.io.BukkitObjectOutputStream(bytes)) {
                 out.writeObject(holder.getInventory().getContents());
             }
-            barrel.getPersistentDataContainer().set(barrelContentsKey, PersistentDataType.BYTE_ARRAY, bytes.toByteArray());
+            byte[] serialized = bytes.toByteArray();
+            if (serialized.length > MAX_BARREL_FILE_BYTES) {
+                plugin.getLogger().severe("Large barrel data exceeds the 16 MiB safety limit at " + holder.getBlock().getLocation() + "; keeping inventory in memory and refusing to write chunk data.");
+                return false;
+            }
+            boolean external = serialized.length > MAX_INLINE_BARREL_BYTES;
+            if (external) writeBarrelFile(holder.getBlock(), serialized);
+            barrel.getPersistentDataContainer().set(barrelContentsKey, PersistentDataType.BYTE_ARRAY, external ? EXTERNAL_MARKER : serialized);
             barrel.getInventory().clear();
-            return barrel.update(true, false);
+            boolean updated = barrel.update(true, false);
+            if (updated && !external) deleteBarrelFile(holder.getBlock());
+            return updated;
         } catch (IOException ex) {
             plugin.getLogger().severe("Could not save 54-slot barrel inventory at " + holder.getBlock().getLocation() + ": " + ex.getMessage());
             return false;
         }
+    }
+
+    private boolean isExternalMarker(byte[] bytes) { return java.util.Arrays.equals(bytes, EXTERNAL_MARKER); }
+
+    private File barrelFile(Block block) {
+        return new File(new File(plugin.getDataFolder(), "large-barrels"), block.getWorld().getUID() + File.separator
+                + block.getX() + "_" + block.getY() + "_" + block.getZ() + ".dat");
+    }
+
+    private byte[] readBarrelFile(Block block) throws IOException {
+        File file = barrelFile(block);
+        long length = file.length();
+        if (!file.isFile() || length < 1 || length > MAX_BARREL_FILE_BYTES) throw new IOException("missing or oversized data file " + file);
+        return Files.readAllBytes(file.toPath());
+    }
+
+    private void writeBarrelFile(Block block, byte[] bytes) throws IOException {
+        File file = barrelFile(block);
+        File parent = file.getParentFile();
+        if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory()) throw new IOException("could not create " + parent);
+        File temp = new File(parent, file.getName() + ".tmp");
+        try {
+            Files.write(temp.toPath(), bytes);
+            try { Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException ex) { Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
+        } finally { Files.deleteIfExists(temp.toPath()); }
+    }
+
+    private void deleteBarrelFile(Block block) {
+        File file = barrelFile(block);
+        if (file.exists() && !file.delete()) plugin.getLogger().warning("Could not remove large barrel data file " + file);
     }
 
     private boolean deserialize(byte[] bytes, Inventory inventory) {
