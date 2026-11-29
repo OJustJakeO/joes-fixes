@@ -130,7 +130,7 @@ public final class PerPlayerLootFeature implements Listener {
                     && plugin.getConfig().getBoolean("features.natural-loot-refill", true);
             return enabled || hasPersonalLootData(chest.getBlock(), chest);
         }
-        if (holder instanceof org.bukkit.inventory.DoubleChest doubleChest) {
+        if (holder instanceof org.bukkit.block.DoubleChest doubleChest) {
             for (InventoryHolder side : new InventoryHolder[]{doubleChest.getLeftSide(), doubleChest.getRightSide()}) {
                 if (side instanceof Chest sideChest && sideChest.getInventory().getSize() == 54
                         && hasLegacyDoubleChestData(sideChest.getBlock(), sideChest)) return true;
