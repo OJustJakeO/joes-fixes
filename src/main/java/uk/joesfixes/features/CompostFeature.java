@@ -33,15 +33,23 @@ public final class CompostFeature implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void compostWithCustomChance(PlayerInteractEvent event) {
+    public void customComposting(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         if (event.getClickedBlock() == null || event.getClickedBlock().getType() != Material.COMPOSTER) return;
-        ItemStack held = event.getItem();
-        if (held == null || !chances.containsKey(held.getType())) return;
-        event.setCancelled(true);
         if (!(event.getClickedBlock().getBlockData() instanceof Levelled levelled)) return;
+        ItemStack held = event.getItem();
         int level = levelled.getLevel();
-        if (level >= 7) return;
+
+        if ((held == null || held.getType().isAir()) && level == 8) {
+            event.setCancelled(true);
+            levelled.setLevel(0);
+            event.getClickedBlock().setBlockData(levelled);
+            event.getClickedBlock().getWorld().dropItemNaturally(event.getClickedBlock().getLocation(), new ItemStack(Material.BONE_MEAL));
+            event.getClickedBlock().getWorld().playSound(event.getClickedBlock().getLocation(), org.bukkit.Sound.BLOCK_COMPOSTER_EMPTY, 1f, 1f);
+            return;
+        }
+        if (held == null || !chances.containsKey(held.getType()) || level >= 8) return;
+        event.setCancelled(true);
         Material composted = held.getType();
         held.setAmount(held.getAmount() - 1);
         if (ThreadLocalRandom.current().nextDouble() < chances.get(composted)) {
