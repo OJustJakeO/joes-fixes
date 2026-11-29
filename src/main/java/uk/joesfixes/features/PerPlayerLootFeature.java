@@ -87,6 +87,18 @@ public final class PerPlayerLootFeature implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventHopperAccessToPersonalLoot(InventoryMoveItemEvent event) {
+        if (!plugin.getConfig().getBoolean("features.per-player-loot", true)
+                || !plugin.getConfig().getBoolean("features.natural-loot-refill", true)) return;
+        if (isPersonalLootInventory(event.getSource()) || isPersonalLootInventory(event.getDestination())) event.setCancelled(true);
+    }
+
+    private boolean isPersonalLootInventory(Inventory inventory) {
+        if (!(inventory.getHolder() instanceof Chest chest) || chest.getInventory().getSize() != 27) return false;
+        return chest.getLootTable() != null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void preventBreakingChestWithOpenPersonalLoot(BlockBreakEvent event) {
         if (!(event.getBlock().getState() instanceof Chest chest) || chest.getLootTable() == null) return;
         String prefix = event.getBlock().getWorld().getUID() + ":" + event.getBlock().getX() + ":" + event.getBlock().getY() + ":" + event.getBlock().getZ() + ":";
@@ -95,6 +107,11 @@ public final class PerPlayerLootFeature implements Listener {
             if (!entry.getValue().getInventory().getViewers().isEmpty()) {
                 event.setCancelled(true);
                 event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "Close the personal loot chest before breaking it.");
+                return;
+            }
+            if (!save(entry.getValue())) {
+                event.setCancelled(true);
+                event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This personal loot chest could not be saved; breaking it is blocked to prevent item loss.");
                 return;
             }
         }
