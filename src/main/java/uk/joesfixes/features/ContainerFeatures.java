@@ -10,6 +10,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
@@ -25,15 +26,19 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
 
 public final class ContainerFeatures implements Listener {
     private final JavaPlugin plugin;
     private final NamespacedKey barrelContentsKey;
+    private final Map<String, LargeBarrelHolder> openBarrels = new HashMap<>();
 
     public ContainerFeatures(JavaPlugin plugin) {
         this.plugin = plugin;
         barrelContentsKey = new NamespacedKey(plugin, "barrel_inventory_54");
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::autosaveOpenBarrels, 100L, 100L);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -43,49 +48,140 @@ public final class ContainerFeatures implements Listener {
         Block block = event.getClickedBlock();
         if (block == null || block.getType() != Material.BARREL || !(block.getState() instanceof Barrel barrel)) return;
         event.setCancelled(true);
-        LargeBarrelHolder holder = new LargeBarrelHolder(block);
-        Inventory inventory = Bukkit.createInventory(holder, 54, Component.text(barrel.getCustomName() == null ? "Large Barrel" : barrel.getCustomName()));
-        holder.setInventory(inventory);
-        loadBarrel(barrel, inventory);
-        event.getPlayer().openInventory(inventory);
+
+        String key = key(block);
+        LargeBarrelHolder holder = openBarrels.get(key);
+        if (holder == null) {
+            holder = new LargeBarrelHolder(block);
+            Inventory inventory = Bukkit.createInventory(holder, 54,
+                    Component.text(barrel.getCustomName() == null ? "Large Barrel" : barrel.getCustomName()));
+            holder.setInventory(inventory);
+            byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
+            if (bytes != null) {
+                if (!deserialize(bytes, inventory)) {
+                    plugin.getLogger().severe("Large barrel data could not be decoded at " + block.getLocation() + "; refusing to open it to prevent item loss.");
+                    event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel's saved data could not be read. Please contact an administrator; its contents were preserved.");
+                    return;
+                }
+                if (hasItems(barrel.getInventory().getContents())) {
+                    var overflow = inventory.addItem(barrel.getInventory().getContents());
+                    if (!overflow.isEmpty()) {
+                        plugin.getLogger().severe("Barrel has both saved and native contents that do not fit; refusing to open at " + block.getLocation());
+                        event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel needs administrator recovery before opening.");
+                        return;
+                    }
+                }
+            } else {
+                ItemStack[] original = barrel.getInventory().getContents();
+                ItemStack[] expanded = new ItemStack[54];
+                System.arraycopy(original, 0, expanded, 0, Math.min(original.length, 27));
+                inventory.setContents(expanded);
+            }
+            if (!saveBarrel(holder)) {
+                plugin.getLogger().severe("Could not persist large barrel before opening at " + block.getLocation());
+                event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "The barrel could not be safely saved. Please try again.");
+                return;
+            }
+            openBarrels.put(key, holder);
+        }
+        event.getPlayer().openInventory(holder.getInventory());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void saveLargeBarrel(InventoryCloseEvent event) {
+    public void saveLargeBarrelOnClose(InventoryCloseEvent event) {
         if (!(event.getInventory().getHolder() instanceof LargeBarrelHolder holder)) return;
-        if (!(holder.getBlock().getState() instanceof Barrel barrel)) return;
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            try (org.bukkit.util.io.BukkitObjectOutputStream out = new org.bukkit.util.io.BukkitObjectOutputStream(bytes)) {
-                out.writeObject(event.getInventory().getContents());
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (!holder.getInventory().getViewers().isEmpty()) {
+                saveBarrel(holder);
+                return;
             }
-            barrel.getPersistentDataContainer().set(barrelContentsKey, PersistentDataType.BYTE_ARRAY, bytes.toByteArray());
-            barrel.getInventory().clear();
-            barrel.update(true, false);
-        } catch (IOException ex) {
-            plugin.getLogger().severe("Could not save 54-slot barrel inventory: " + ex.getMessage());
+            if (saveBarrel(holder)) openBarrels.remove(key(holder.getBlock()), holder);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventBreakingOpenLargeBarrel(BlockBreakEvent event) {
+        if (event.getBlock().getType() != Material.BARREL) return;
+        LargeBarrelHolder holder = openBarrels.get(key(event.getBlock()));
+        if (holder != null && !holder.getInventory().getViewers().isEmpty()) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "Close the large barrel before breaking it.");
+            return;
+        }
+        if (event.getBlock().getState() instanceof Barrel barrel) {
+            byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
+            if (bytes != null) {
+                Inventory decoded = Bukkit.createInventory(null, 54);
+                if (!deserialize(bytes, decoded)) {
+                    event.setCancelled(true);
+                    event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel's saved data is unreadable; breaking it is blocked to prevent item loss.");
+                }
+            }
         }
     }
 
-    private void loadBarrel(Barrel barrel, Inventory inventory) {
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void dropLargeBarrelContentsOnBreak(BlockBreakEvent event) {
+        if (event.getBlock().getType() != Material.BARREL || !(event.getBlock().getState() instanceof Barrel barrel)) return;
+        String key = key(event.getBlock());
+        LargeBarrelHolder holder = openBarrels.get(key);
         byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
-        if (bytes != null) {
-            try (org.bukkit.util.io.BukkitObjectInputStream in = new org.bukkit.util.io.BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
-                Object data = in.readObject();
-                if (data instanceof ItemStack[] contents && contents.length == inventory.getSize()) inventory.setContents(contents);
-            } catch (IOException | ClassNotFoundException ex) {
-                plugin.getLogger().warning("Could not load 54-slot barrel inventory: " + ex.getMessage());
+        if (holder == null && bytes == null) return;
+
+        Inventory contents = Bukkit.createInventory(null, 54);
+        if (holder != null) contents.setContents(holder.getInventory().getContents().clone());
+        else if (!deserialize(bytes, contents)) return;
+
+        event.setDropItems(false);
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (event.getBlock().getType() != Material.AIR) return;
+            event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(), new ItemStack(Material.BARREL));
+            for (ItemStack item : contents.getContents()) {
+                if (item != null && !item.getType().isAir()) event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(), item);
             }
-            var overflow = inventory.addItem(barrel.getInventory().getContents());
-            overflow.values().forEach(item -> barrel.getWorld().dropItemNaturally(barrel.getLocation(), item));
-        } else {
-            ItemStack[] original = barrel.getInventory().getContents();
-            ItemStack[] expanded = new ItemStack[54];
-            System.arraycopy(original, 0, expanded, 0, Math.min(original.length, 27));
-            inventory.setContents(expanded);
+            openBarrels.remove(key);
+        });
+    }
+
+    private void autosaveOpenBarrels() {
+        for (LargeBarrelHolder holder : openBarrels.values()) saveBarrel(holder);
+    }
+
+    private boolean saveBarrel(LargeBarrelHolder holder) {
+        if (holder.getBlock().getType() != Material.BARREL || !(holder.getBlock().getState() instanceof Barrel barrel)) return false;
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (org.bukkit.util.io.BukkitObjectOutputStream out = new org.bukkit.util.io.BukkitObjectOutputStream(bytes)) {
+                out.writeObject(holder.getInventory().getContents());
+            }
+            barrel.getPersistentDataContainer().set(barrelContentsKey, PersistentDataType.BYTE_ARRAY, bytes.toByteArray());
+            barrel.getInventory().clear();
+            return barrel.update(true, false);
+        } catch (IOException ex) {
+            plugin.getLogger().severe("Could not save 54-slot barrel inventory at " + holder.getBlock().getLocation() + ": " + ex.getMessage());
+            return false;
         }
-        barrel.getInventory().clear();
-        barrel.update(true, false);
+    }
+
+    private boolean deserialize(byte[] bytes, Inventory inventory) {
+        try (org.bukkit.util.io.BukkitObjectInputStream in = new org.bukkit.util.io.BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
+            Object data = in.readObject();
+            if (!(data instanceof ItemStack[] contents) || contents.length != 54) return false;
+            inventory.setContents(contents);
+            return true;
+        } catch (IOException | ClassNotFoundException | RuntimeException ex) {
+            plugin.getLogger().warning("Could not decode 54-slot barrel data: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private boolean hasItems(ItemStack[] contents) {
+        for (ItemStack item : contents) if (item != null && !item.getType().isAir()) return true;
+        return false;
+    }
+
+    private String key(Block block) {
+        return block.getWorld().getUID() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
