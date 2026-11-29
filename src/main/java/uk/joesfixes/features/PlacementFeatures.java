@@ -58,7 +58,12 @@ public final class PlacementFeatures implements Listener {
         };
         if (next == null || !ClaimProtection.canPlayerBuild(plugin, event.getPlayer(), clicked.getLocation(), next)) return;
         event.setCancelled(true);
-        held.setType(next);
+        ItemStack oxidized = held.clone();
+        oxidized.setType(next);
+        oxidized.setAmount(1);
+        held.setAmount(held.getAmount() - 1);
+        var overflow = event.getPlayer().getInventory().addItem(oxidized);
+        overflow.values().forEach(item -> event.getPlayer().getWorld().dropItemNaturally(event.getPlayer().getLocation(), item));
         levelled.setLevel(levelled.getLevel() - 1);
         if (levelled.getLevel() <= 0) clicked.setType(Material.CAULDRON, false);
         else clicked.setBlockData(levelled, false);
