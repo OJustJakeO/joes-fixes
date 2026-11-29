@@ -8,6 +8,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockPhysicsEvent;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockRedstoneEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffectType;
@@ -42,6 +44,20 @@ public final class BeaconFeature implements Listener {
     public void blockAboveBeaconControlsBeam(BlockPhysicsEvent event) {
         Block changed = event.getBlock();
         Block beacon = changed.getType() == Material.BEACON ? changed : changed.getRelative(org.bukkit.block.BlockFace.DOWN);
+        if (beacon.getType() == Material.BEACON) plugin.getServer().getScheduler().runTask(plugin, () -> evaluate(beacon));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void beaconBlockPlaced(BlockPlaceEvent event) {
+        Block placed = event.getBlockPlaced();
+        Block beacon = placed.getType() == Material.BEACON ? placed : placed.getRelative(org.bukkit.block.BlockFace.DOWN);
+        if (beacon.getType() == Material.BEACON) plugin.getServer().getScheduler().runTask(plugin, () -> evaluate(beacon));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void beaconBlockBroken(BlockBreakEvent event) {
+        Block broken = event.getBlock();
+        Block beacon = broken.getType() == Material.BEACON ? broken : broken.getRelative(org.bukkit.block.BlockFace.DOWN);
         if (beacon.getType() == Material.BEACON) plugin.getServer().getScheduler().runTask(plugin, () -> evaluate(beacon));
     }
 
