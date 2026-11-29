@@ -9,6 +9,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import uk.joesfixes.commands.SpecialBreakCommand;
 import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
+import uk.joesfixes.features.ContainerFeatures;
 import uk.joesfixes.features.CoreFeatures;
 import uk.joesfixes.features.DragonFeature;
 import uk.joesfixes.features.MendingFeature;
@@ -29,6 +30,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new WorldFeatures(this), this);
         getServer().getPluginManager().registerEvents(new DragonFeature(this), this);
         getServer().getPluginManager().registerEvents(new SpawnRules(this), this);
+        getServer().getPluginManager().registerEvents(new ContainerFeatures(this), this);
         mendingFeature = new MendingFeature(this);
         getServer().getPluginManager().registerEvents(mendingFeature, this);
         specialBreakCommand = new SpecialBreakCommand(this);
