@@ -64,7 +64,7 @@ public final class ContainerFeatures implements Listener {
                     return;
                 }
                 if (hasItems(barrel.getInventory().getContents())) {
-                    var overflow = inventory.addItem(barrel.getInventory().getContents());
+                    var overflow = addNonEmpty(inventory, barrel.getInventory().getContents());
                     if (!overflow.isEmpty()) {
                         plugin.getLogger().severe("Barrel has both saved and native contents that do not fit; refusing to open at " + block.getLocation());
                         event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel needs administrator recovery before opening.");
@@ -173,6 +173,15 @@ public final class ContainerFeatures implements Listener {
             plugin.getLogger().warning("Could not decode 54-slot barrel data: " + ex.getMessage());
             return false;
         }
+    }
+
+    private Map<Integer, ItemStack> addNonEmpty(Inventory inventory, ItemStack[] contents) {
+        Map<Integer, ItemStack> overflow = new HashMap<>();
+        for (ItemStack item : contents) {
+            if (item == null || item.getType().isAir()) continue;
+            overflow.putAll(inventory.addItem(item.clone()));
+        }
+        return overflow;
     }
 
     private boolean hasItems(ItemStack[] contents) {
