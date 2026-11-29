@@ -12,13 +12,11 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class AxeCoralFeature implements Listener {
     private static final String[] CORAL = {"TUBE", "BRAIN", "BUBBLE", "FIRE", "HORN"};
-    public AxeCoralFeature(JavaPlugin plugin) {}
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void axeStripMushroomBlocks(PlayerInteractEvent event) {
@@ -68,9 +66,7 @@ public final class AxeCoralFeature implements Listener {
 
     private boolean isCoral(Material material) {
         String name = material.name();
-        return name.endsWith("_CORAL_BLOCK") || name.endsWith("_CORAL_FAN") || name.endsWith("_CORAL_WALL_FAN")
-                || name.equals("CORAL") || name.equals("DEAD_BRAIN_CORAL_BLOCK") || name.equals("DEAD_BUBBLE_CORAL_BLOCK")
-                || name.equals("DEAD_FIRE_CORAL_BLOCK") || name.equals("DEAD_HORN_CORAL_BLOCK") || name.equals("DEAD_TUBE_CORAL_BLOCK");
+        return name.contains("CORAL") && (name.endsWith("_CORAL_BLOCK") || name.endsWith("_CORAL_FAN") || name.endsWith("_CORAL_WALL_FAN"));
     }
 
     private Block findCoralAnchor(Block clicked) {
