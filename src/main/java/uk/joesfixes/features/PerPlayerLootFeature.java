@@ -25,15 +25,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.Random;
+import java.util.UUID;
 
 public final class PerPlayerLootFeature implements Listener {
     private final JavaPlugin plugin;
-    private final NamespacedKey lootPrefix;
-
-    public PerPlayerLootFeature(JavaPlugin plugin) {
-        this.plugin = plugin;
-        lootPrefix = new NamespacedKey(plugin, "player_loot_");
-    }
+    public PerPlayerLootFeature(JavaPlugin plugin) { this.plugin = plugin; }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void openPlayerLootChest(PlayerInteractEvent event) {
@@ -43,10 +39,10 @@ public final class PerPlayerLootFeature implements Listener {
         if (block == null || !(block.getState() instanceof Chest chest) || chest.getLootTable() == null) return;
         event.setCancelled(true);
         Player player = event.getPlayer();
-        NamespacedKey playerKey = playerKey(player);
-        Inventory inventory = Bukkit.createInventory(new PlayerLootHolder(block, player.getUniqueId()),
-                chest.getInventory().getSize(), Component.text(chest.getCustomName() == null ? "Loot Chest" : chest.getCustomName()));
-        byte[] saved = chest.getPersistentDataContainer().get(playerKey, PersistentDataType.BYTE_ARRAY);
+        PlayerLootHolder holder = new PlayerLootHolder(block, player.getUniqueId());
+        Inventory inventory = Bukkit.createInventory(holder, chest.getInventory().getSize(), Component.text(chest.getCustomName() == null ? "Loot Chest" : chest.getCustomName()));
+        holder.setInventory(inventory);
+        byte[] saved = chest.getPersistentDataContainer().get(playerKey(player), PersistentDataType.BYTE_ARRAY);
         if (saved != null) load(saved, inventory);
         else generate(chest, player, inventory);
         player.openInventory(inventory);
@@ -71,13 +67,12 @@ public final class PerPlayerLootFeature implements Listener {
     private void generate(Chest chest, Player player, Inventory inventory) {
         LootTable table = chest.getLootTable();
         if (table == null) return;
-        long seed = chest.getSeed();
-        seed ^= player.getUniqueId().getMostSignificantBits();
-        seed ^= player.getUniqueId().getLeastSignificantBits();
-        seed ^= System.nanoTime();
-        LootContext context = new LootContext.Builder(chest.getLocation()).luck(player.getLuck()).killer(player).build();
+        long seed = chest.getSeed() ^ player.getUniqueId().getMostSignificantBits()
+                ^ player.getUniqueId().getLeastSignificantBits() ^ System.nanoTime();
+        LootContext context = new LootContext.Builder(chest.getLocation()).killer(player).build();
         Collection<ItemStack> loot = table.populateLoot(new Random(seed), context);
-        inventory.addItem(loot.toArray(new ItemStack[0]));
+        var overflow = inventory.addItem(loot.toArray(new ItemStack[0]));
+        overflow.values().forEach(item -> chest.getWorld().dropItemNaturally(chest.getLocation(), item));
     }
 
     private void load(byte[] bytes, Inventory inventory) {
@@ -93,7 +88,14 @@ public final class PerPlayerLootFeature implements Listener {
         return new NamespacedKey(plugin, "loot_" + player.getUniqueId().toString().replace("-", ""));
     }
 
-    private record PlayerLootHolder(Block block, java.util.UUID playerId) implements InventoryHolder {
-        @Override public Inventory getInventory() { return Bukkit.createInventory(this, 27); }
+    private static final class PlayerLootHolder implements InventoryHolder {
+        private final Block block;
+        private final UUID playerId;
+        private Inventory inventory;
+        private PlayerLootHolder(Block block, UUID playerId) { this.block = block; this.playerId = playerId; }
+        private Block block() { return block; }
+        private UUID playerId() { return playerId; }
+        private void setInventory(Inventory inventory) { this.inventory = inventory; }
+        @Override public Inventory getInventory() { return inventory; }
     }
 }
