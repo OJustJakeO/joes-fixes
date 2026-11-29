@@ -63,6 +63,14 @@ public final class VillagerAIRestriction implements Listener {
         }
     }
 
+    public void scanLoadedChunks() {
+        for (org.bukkit.World world : plugin.getServer().getWorlds()) {
+            for (org.bukkit.Chunk chunk : world.getLoadedChunks()) {
+                for (Entity entity : chunk.getEntities()) if (entity instanceof Villager villager) update(villager);
+            }
+        }
+    }
+
     public void restoreAll() {
         for (org.bukkit.World world : plugin.getServer().getWorlds()) {
             for (Entity entity : world.getEntities()) {
