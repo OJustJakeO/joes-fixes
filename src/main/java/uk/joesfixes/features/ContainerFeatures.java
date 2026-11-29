@@ -216,11 +216,13 @@ public final class ContainerFeatures implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void furnaceItemFilterClick(InventoryClickEvent event) {
+        if (!plugin.getConfig().getBoolean("features.furnace-item-filter", true)) return;
         if (event.getView().getTopInventory() instanceof FurnaceInventory furnace) scheduleFurnaceFilter(furnace);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void furnaceItemFilterHopper(InventoryMoveItemEvent event) {
+        if (!plugin.getConfig().getBoolean("features.furnace-item-filter", true)) return;
         if (event.getDestination() instanceof FurnaceInventory furnace) scheduleFurnaceFilter(furnace);
     }
 
