@@ -17,8 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class WorldFeatures implements Listener {
-    private final JavaPlugin plugin;
-    public WorldFeatures(JavaPlugin plugin) { this.plugin = plugin; }
+    public WorldFeatures(JavaPlugin plugin) {}
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void spongeAbsorbsLava(PlayerInteractEvent event) {
@@ -60,7 +59,7 @@ public final class WorldFeatures implements Listener {
         event.setCancelled(true);
         below.setBlockData(copy, true);
         held.setAmount(held.getAmount() - 1);
-        clicked.getWorld().playEffect(clicked.getLocation(), org.bukkit.effect.Effect.BONE_MEAL_USE, 0);
+        clicked.getWorld().playEffect(clicked.getLocation(), org.bukkit.Effect.BONE_MEAL_USE, 0);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -81,7 +80,7 @@ public final class WorldFeatures implements Listener {
             placed++;
         }
         held.setAmount(held.getAmount() - 1);
-        clicked.getWorld().playEffect(clicked.getLocation(), org.bukkit.effect.Effect.BONE_MEAL_USE, 0);
+        clicked.getWorld().playEffect(clicked.getLocation(), org.bukkit.Effect.BONE_MEAL_USE, 0);
     }
 
     private boolean isRoseSoil(Material type) {
