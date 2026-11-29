@@ -24,13 +24,13 @@ Do not replace the JAR while the server is running.
 
 This review fixed or tightened several high-risk areas:
 
-- 54-slot barrels now use one shared inventory per barrel, stage saves atomically, store all 54-slot contents in atomic plugin data files rather than chunk NBT, autosave every 5 seconds, save on plugin shutdown, refuse to open unreadable data, block breaking while viewers are using them, and preserve stored contents against explosions. Hopper transfers are stopped while the custom inventory is open.
+- 54-slot barrels now use one shared inventory per barrel, stage saves atomically, store all 54-slot contents in atomic plugin data files rather than chunk NBT, autosave every 5 seconds, save on plugin shutdown, refuse to open unreadable data, block breaking while viewers are using them, and preserve stored contents against explosions and fire. Inventory click/drag changes are saved immediately, with a 5-second backup autosave. Hopper transfers are stopped while the custom inventory is open.
 - Personal loot inventories use separate atomic files in the plugin data folder (migrating legacy chest PDC data), autosave, save on plugin shutdown, refuse to overwrite unreadable data, block chest breaking while a personal loot view is open, and protect saved personal-loot chests from explosions. Hoppers cannot access single personal-loot chests.
 - New double chests are left to vanilla handling by the per-player loot feature. If an older development build already saved personal-loot data on a double chest, Joe's Fix's blocks opening, breaking, fire and explosions for that chest rather than silently losing the legacy data; an administrator should recover it with the previous build.
 - Named public containers/villagers use GriefPrevention's permission-check event instead of clearing a cancelled interaction; other plugin cancellations are preserved.
 - Custom player-driven block changes check GriefPrevention build permission. Custom dispenser edits are skipped when the target is claimed because a dispenser event has no dependable acting-player identity.
 - Copper oxidation consumes one copper block and one water level per operation, not an entire stack.
-- Custom recipes are reload-safe and removed on plugin disable.
+- Custom recipes are reload-safe and removed on plugin disable. Vines now explicitly drop with Silk Touch.
 - Beacon evaluation is debounced; the 1×1 villager check no longer schedules scans for every physics event.
 - Special block breaking uses the player block-breaking API to preserve other protection plugins.
 - Pet unclaim is restricted to wolves, cats, parrots and horses; structure respawn checks are throttled.
