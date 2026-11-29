@@ -57,8 +57,15 @@ public final class PerPlayerLootFeature implements Listener {
     public void openPlayerLootChest(PlayerInteractEvent event) {
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Block block = event.getClickedBlock();
-        if (block == null || !(block.getState() instanceof Chest chest) || chest.getLootTable() == null) return;
-        if (chest.getInventory().getSize() != 27) return; // Double chests stay vanilla; avoid one-sided persistence.
+        if (block == null || !(block.getState() instanceof Chest chest)) return;
+        if (chest.getInventory().getSize() == 54) {
+            if (hasLegacyDoubleChestData(block, chest)) {
+                event.setCancelled(true);
+                event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This double chest contains legacy personal-loot data. It is locked to prevent data loss; contact an administrator for recovery.");
+            }
+            return; // New double chests use vanilla handling.
+        }
+        if (chest.getInventory().getSize() != 27 || chest.getLootTable() == null) return;
         boolean featureEnabled = plugin.getConfig().getBoolean("features.per-player-loot", true)
                 && plugin.getConfig().getBoolean("features.natural-loot-refill", true);
         if (!featureEnabled && !hasPersonalLootData(block, chest)) return;
@@ -115,15 +122,28 @@ public final class PerPlayerLootFeature implements Listener {
     }
 
     private boolean isPersonalLootInventory(Inventory inventory) {
-        if (!(inventory.getHolder() instanceof Chest chest) || chest.getInventory().getSize() != 27 || chest.getLootTable() == null) return false;
-        boolean enabled = plugin.getConfig().getBoolean("features.per-player-loot", true)
-                && plugin.getConfig().getBoolean("features.natural-loot-refill", true);
-        return enabled || hasPersonalLootData(chest.getBlock(), chest);
+        InventoryHolder holder = inventory.getHolder();
+        if (holder instanceof Chest chest) {
+            if (chest.getInventory().getSize() == 54) return hasLegacyDoubleChestData(chest.getBlock(), chest);
+            if (chest.getInventory().getSize() != 27 || chest.getLootTable() == null) return false;
+            boolean enabled = plugin.getConfig().getBoolean("features.per-player-loot", true)
+                    && plugin.getConfig().getBoolean("features.natural-loot-refill", true);
+            return enabled || hasPersonalLootData(chest.getBlock(), chest);
+        }
+        if (holder instanceof org.bukkit.inventory.DoubleChest doubleChest)
+            return isPersonalLootInventory(doubleChest.getLeftSide().getInventory()) || isPersonalLootInventory(doubleChest.getRightSide().getInventory());
+        return false;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void preventBreakingChestWithOpenPersonalLoot(BlockBreakEvent event) {
-        if (!(event.getBlock().getState() instanceof Chest chest) || chest.getLootTable() == null || chest.getInventory().getSize() != 27) return;
+        if (!(event.getBlock().getState() instanceof Chest chest)) return;
+        if (chest.getInventory().getSize() == 54 && hasLegacyDoubleChestData(event.getBlock(), chest)) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This double chest has legacy personal-loot data; breaking it is blocked to prevent loss.");
+            return;
+        }
+        if (chest.getInventory().getSize() != 27 || chest.getLootTable() == null) return;
         String prefix = event.getBlock().getWorld().getUID() + ":" + event.getBlock().getX() + ":" + event.getBlock().getY() + ":" + event.getBlock().getZ() + ":";
         for (Map.Entry<String, PlayerLootHolder> entry : active.entrySet()) {
             if (!entry.getKey().startsWith(prefix)) continue;
@@ -156,10 +176,27 @@ public final class PerPlayerLootFeature implements Listener {
     }
 
     private boolean isPersonalLootChest(Block block) {
-        if (!(block.getState() instanceof Chest chest) || chest.getLootTable() == null || chest.getInventory().getSize() != 27) return false;
+        if (!(block.getState() instanceof Chest chest)) return false;
+        if (chest.getInventory().getSize() == 54) return hasLegacyDoubleChestData(block, chest);
+        if (chest.getLootTable() == null || chest.getInventory().getSize() != 27) return false;
         String prefix = block.getWorld().getUID() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ() + ":";
         if (active.keySet().stream().anyMatch(key -> key.startsWith(prefix)) || lootDirectory(block).exists()) return true;
-        return chest.getPersistentDataContainer().getKeys().stream().anyMatch(key -> key.getNamespace().equals(plugin.getName().toLowerCase(java.util.Locale.ROOT)) && key.getKey().startsWith("loot_"));
+        return hasLegacyPdcLoot(chest);
+    }
+
+    private boolean hasLegacyDoubleChestData(Block block, Chest chest) {
+        if (hasPersonalLootData(block, chest)) return true;
+        for (org.bukkit.block.BlockFace face : new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.WEST}) {
+            Block adjacent = block.getRelative(face);
+            if (adjacent.getType() != Material.CHEST || !(adjacent.getState() instanceof Chest other)) continue;
+            if (other.getInventory().getSize() == 54 && hasPersonalLootData(adjacent, other)) return true;
+        }
+        return false;
+    }
+
+    private boolean hasLegacyPdcLoot(Chest chest) {
+        return chest.getPersistentDataContainer().getKeys().stream()
+                .anyMatch(key -> key.getNamespace().equals(plugin.getName().toLowerCase(java.util.Locale.ROOT)) && key.getKey().startsWith("loot_"));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
