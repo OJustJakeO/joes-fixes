@@ -60,6 +60,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new AxeCoralFeature(this), this);
         villagerAIRestriction = new VillagerAIRestriction(this);
         getServer().getPluginManager().registerEvents(villagerAIRestriction, this);
+        villagerAIRestriction.scanLoadedChunks();
         TurtleDayFeature turtleFeature = new TurtleDayFeature(this);
         getServer().getPluginManager().registerEvents(turtleFeature, this);
         turtleFeature.scanLoadedChunks();
