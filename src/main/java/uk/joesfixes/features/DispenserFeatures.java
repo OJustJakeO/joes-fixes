@@ -29,6 +29,8 @@ public final class DispenserFeatures implements Listener {
         if (event.getBlock().getBlockData() instanceof Directional directional) target = target.getRelative(directional.getFacing());
         ItemStack item = event.getItem();
         Material type = item.getType();
+        // Dispensers have no reliable acting-player identity; do not let custom direct block edits bypass claims.
+        if (ClaimProtection.isClaimed(plugin, target.getLocation())) return;
 
         if (target.getState() instanceof Campfire campfire) {
             if (cookingResult(item) == null) return;
