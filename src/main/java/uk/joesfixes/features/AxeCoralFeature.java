@@ -16,6 +16,8 @@ import org.bukkit.inventory.meta.Damageable;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class AxeCoralFeature implements Listener {
+    private final org.bukkit.plugin.java.JavaPlugin plugin;
+    public AxeCoralFeature(org.bukkit.plugin.java.JavaPlugin plugin) { this.plugin = plugin; }
     private static final String[] CORAL = {"TUBE", "BRAIN", "BUBBLE", "FIRE", "HORN"};
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -25,6 +27,7 @@ public final class AxeCoralFeature implements Listener {
         ItemStack tool = event.getItem();
         if (block == null || tool == null || !tool.getType().name().endsWith("_AXE")) return;
         if (block.getType() != Material.BROWN_MUSHROOM_BLOCK && block.getType() != Material.RED_MUSHROOM_BLOCK) return;
+        if (!ClaimProtection.canPlayerBuild(plugin, event.getPlayer(), block.getLocation(), Material.MUSHROOM_STEM)) return;
         event.setCancelled(true);
         block.setType(Material.MUSHROOM_STEM, true);
         damageAxe(tool, event.getPlayer());
@@ -49,7 +52,8 @@ public final class AxeCoralFeature implements Listener {
             int dy = ThreadLocalRandom.current().nextInt(0, 3);
             int dz = ThreadLocalRandom.current().nextInt(-2, 3);
             Block target = anchor.getRelative(dx, dy, dz);
-            if (target.getType() != Material.WATER || !target.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()) continue;
+            if (target.getType() != Material.WATER || !target.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()
+                    || !ClaimProtection.canPlayerBuild(plugin, event.getPlayer(), target.getLocation(), coralBlock)) continue;
             target.setType(coralBlock, false);
             Block fanBlock = target.getRelative(org.bukkit.block.BlockFace.UP);
             if (fanBlock.getType() == Material.WATER) {
