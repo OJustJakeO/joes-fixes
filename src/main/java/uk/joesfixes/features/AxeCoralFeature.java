@@ -74,7 +74,7 @@ public final class AxeCoralFeature implements Listener {
     }
 
     private Block findCoralAnchor(Block clicked) {
-        if (clicked.getType().name().endsWith("_CORAL_BLOCK")) return clicked;
+        if (clicked.getType().name().endsWith("_CORAL_BLOCK") || clicked.getType().name().endsWith("_CORAL")) return clicked;
         for (org.bukkit.block.BlockFace face : new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.UP, org.bukkit.block.BlockFace.DOWN, org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.WEST}) {
             Block relative = clicked.getRelative(face);
             if (relative.getType().name().endsWith("_CORAL_BLOCK")) return relative;
