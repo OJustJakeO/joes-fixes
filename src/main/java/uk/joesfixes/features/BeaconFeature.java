@@ -53,8 +53,8 @@ public final class BeaconFeature implements Listener {
         boolean controlled = pdc.has(controlledKey, PersistentDataType.BYTE);
         boolean disable = obstructed || (controlled && !powered);
         if (disable) {
-            if (beacon.getPrimaryEffect() != null) pdc.set(savedPrimaryKey, PersistentDataType.STRING, beacon.getPrimaryEffect().getName());
-            if (beacon.getSecondaryEffect() != null) pdc.set(savedSecondaryKey, PersistentDataType.STRING, beacon.getSecondaryEffect().getName());
+            if (beacon.getPrimaryEffect() != null) pdc.set(savedPrimaryKey, PersistentDataType.STRING, beacon.getPrimaryEffect().getType().getName());
+            if (beacon.getSecondaryEffect() != null) pdc.set(savedSecondaryKey, PersistentDataType.STRING, beacon.getSecondaryEffect().getType().getName());
             beacon.setPrimaryEffect(null);
             beacon.setSecondaryEffect(null);
             beacon.update(true, false);
