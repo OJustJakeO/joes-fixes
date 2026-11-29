@@ -14,9 +14,9 @@ public final class ClaimProtection {
 
     public static boolean canPlayerBuild(JavaPlugin plugin, Player player, Location location, Material material) {
         if (Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return true;
-        Object claim = claimAt(plugin, location);
-        if (claim == null) return true;
         try {
+            Object claim = claimAt(plugin, location);
+            if (claim == null) return true;
             Method allowBuild = claim.getClass().getMethod("allowBuild", Player.class, Material.class);
             return allowBuild.invoke(claim, player, material) == null;
         } catch (ReflectiveOperationException | RuntimeException ex) {
