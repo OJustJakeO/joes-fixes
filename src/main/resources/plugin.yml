@@ -1,0 +1,15 @@
+name: JoesFixes
+version: '${project.version}'
+main: uk.joesfixes.JoesFixes
+api-version: '26.3'
+description: A collection of custom gameplay fixes and server rules.
+author: Joe
+softdepend: [GriefPrevention]
+commands:
+  joesfixes:
+    description: Joe's Fix's administration command
+    usage: /joesfixes reload
+    permission: joesfixes.admin
+permissions:
+  joesfixes.admin:
+    default: op
