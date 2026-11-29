@@ -66,7 +66,7 @@ public final class ContainerFeatures implements Listener {
                     return;
                 }
                 if (hasItems(barrel.getInventory().getContents())) {
-                    var overflow = addNonEmpty(inventory, barrel.getInventory().getContents());
+                    List<ItemStack> overflow = addNonEmpty(inventory, barrel.getInventory().getContents());
                     if (!overflow.isEmpty()) {
                         plugin.getLogger().severe("Barrel has both saved and native contents that do not fit; refusing to open at " + block.getLocation());
                         event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel needs administrator recovery before opening.");
@@ -133,6 +133,7 @@ public final class ContainerFeatures implements Listener {
         Inventory contents = Bukkit.createInventory(null, 54);
         if (holder != null) contents.setContents(holder.getInventory().getContents().clone());
         else if (!deserialize(bytes, contents)) return;
+        List<ItemStack> overflowItems = addNonEmpty(contents, barrel.getInventory().getContents());
 
         event.setDropItems(false);
         plugin.getServer().getScheduler().runTask(plugin, () -> {
@@ -141,6 +142,7 @@ public final class ContainerFeatures implements Listener {
             for (ItemStack item : contents.getContents()) {
                 if (item != null && !item.getType().isAir()) event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(), item);
             }
+            for (ItemStack item : overflowItems) event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(), item);
             openBarrels.remove(key);
         });
     }
@@ -196,11 +198,11 @@ public final class ContainerFeatures implements Listener {
         }
     }
 
-    private Map<Integer, ItemStack> addNonEmpty(Inventory inventory, ItemStack[] contents) {
-        Map<Integer, ItemStack> overflow = new HashMap<>();
+    private List<ItemStack> addNonEmpty(Inventory inventory, ItemStack[] contents) {
+        List<ItemStack> overflow = new java.util.ArrayList<>();
         for (ItemStack item : contents) {
             if (item == null || item.getType().isAir()) continue;
-            overflow.putAll(inventory.addItem(item.clone()));
+            overflow.addAll(inventory.addItem(item.clone()).values());
         }
         return overflow;
     }
