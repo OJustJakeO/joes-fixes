@@ -15,6 +15,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MerchantRecipe;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
+import org.bukkit.inventory.meta.MapMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ public final class MiscFeatures implements Listener {
         ItemStack map = top.getItem(0);
         ItemStack paper = top.getItem(1);
         if (map == null || map.getType() != Material.MAP || paper == null || paper.getType() != Material.PAPER) return;
+        if (map.getItemMeta() instanceof MapMeta mapMeta && mapMeta.getMapView() != null) return;
         event.setCancelled(true);
         int mapAmount = map.getAmount() - 1;
         int paperAmount = paper.getAmount() - 1;
