@@ -73,6 +73,7 @@ public final class JoesFixes extends JavaPlugin {
     public void onDisable() {
         if (containerFeatures != null) containerFeatures.saveAll();
         if (perPlayerLootFeature != null) perPlayerLootFeature.saveAll();
+        RecipeFeatures.unregister(this);
     }
 
     @Override
