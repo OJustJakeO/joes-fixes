@@ -6,6 +6,9 @@ import org.bukkit.block.Container;
 import org.bukkit.block.Chest;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Villager;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventExecutor;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -14,7 +17,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.block.Action;
-import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Field;
@@ -24,20 +27,57 @@ import java.util.UUID;
 public final class ClaimFeatures implements Listener {
     private final JavaPlugin plugin;
 
-    public ClaimFeatures(JavaPlugin plugin) { this.plugin = plugin; }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
-    public void publicContainerBypass(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null) return;
-        BlockState state = event.getClickedBlock().getState();
-        if (!(state instanceof Container container) || container.getCustomName() == null) return;
-        if (container.getCustomName().trim().equalsIgnoreCase("public")) event.setCancelled(false);
+    public ClaimFeatures(JavaPlugin plugin) {
+        this.plugin = plugin;
+        registerGriefPreventionPermissionHook();
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
-    public void publicVillagerBypass(PlayerInteractEntityEvent event) {
-        if (event.getRightClicked() instanceof org.bukkit.entity.Villager villager
-                && villager.getCustomName() != null && villager.getCustomName().trim().equalsIgnoreCase("public")) event.setCancelled(false);
+    /*
+     * Use GriefPrevention's own permission-check event rather than clearing a
+     * PlayerInteractEvent's cancelled flag. This grants the named-public rule
+     * only for GP's claim permission decision and preserves other plugin
+     * protections/cancellations.
+     */
+    @SuppressWarnings("unchecked")
+    private void registerGriefPreventionPermissionHook() {
+        if (Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return;
+        try {
+            Class<?> raw = Class.forName("me.ryanhamshire.GriefPrevention.events.ClaimPermissionCheckEvent");
+            Class<? extends Event> eventClass = raw.asSubclass(Event.class);
+            EventExecutor executor = (listener, event) -> handleGriefPreventionPermission(event);
+            Bukkit.getPluginManager().registerEvent(eventClass, this, EventPriority.HIGHEST, executor, plugin, false);
+            plugin.getLogger().info("GriefPrevention public-container permission hook registered.");
+        } catch (ReflectiveOperationException | IllegalArgumentException ex) {
+            plugin.getLogger().warning("Could not register GriefPrevention public-container hook: " + ex.getMessage());
+        }
+    }
+
+    private void handleGriefPreventionPermission(Event event) {
+        try {
+            Method getRequiredPermission = event.getClass().getMethod("getRequiredPermission");
+            Method getTriggeringEvent = event.getClass().getMethod("getTriggeringEvent");
+            Method setDenialReason = event.getClass().getMethod("setDenialReason", java.util.function.Supplier.class);
+            String permission = String.valueOf(getRequiredPermission.invoke(event)).toUpperCase(java.util.Locale.ROOT);
+            Event triggering = (Event) getTriggeringEvent.invoke(event);
+            boolean publicContainer = false;
+            boolean publicVillager = false;
+            if (triggering instanceof PlayerInteractEvent interact && interact.getAction() == Action.RIGHT_CLICK_BLOCK
+                    && interact.getClickedBlock() != null) {
+                BlockState state = interact.getClickedBlock().getState();
+                publicContainer = state instanceof Container container && container.getCustomName() != null
+                        && container.getCustomName().trim().equalsIgnoreCase("public");
+            } else if (triggering instanceof PlayerInteractEntityEvent interact
+                    && interact.getRightClicked() instanceof Villager villager) {
+                publicVillager = villager.getCustomName() != null && villager.getCustomName().trim().equalsIgnoreCase("public");
+            }
+            boolean containerPermission = permission.equals("CONTAINER") || permission.equals("INVENTORY");
+            boolean accessPermission = permission.equals("ACCESS");
+            if ((publicContainer && containerPermission) || (publicVillager && (containerPermission || accessPermission))) {
+                setDenialReason.invoke(event, new Object[]{null});
+            }
+        } catch (ReflectiveOperationException ex) {
+            plugin.getLogger().warning("Could not apply GriefPrevention public permission: " + ex.getMessage());
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
