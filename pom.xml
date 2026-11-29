@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>uk.joesfixes</groupId>
   <artifactId>joes-fixes</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.2.0-audit</version>
   <name>Joe's Fix's</name>
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
