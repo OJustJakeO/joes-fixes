@@ -20,6 +20,7 @@ limits:
     radius: 112
     window-seconds: 60
   pet-unclaim-days: 60
+  afk-processing-radius: 16
 
 structure-respawn-interval-seconds: 600
 
