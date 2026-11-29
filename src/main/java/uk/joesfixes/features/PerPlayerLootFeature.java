@@ -27,6 +27,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Collection;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
@@ -52,6 +54,7 @@ public final class PerPlayerLootFeature implements Listener {
         Player player = event.getPlayer();
         String activeKey = activeKey(block, player.getUniqueId());
         PlayerLootHolder holder = active.get(activeKey);
+        List<ItemStack> overflowItems = new ArrayList<>();
         if (holder == null) {
             holder = new PlayerLootHolder(block, player.getUniqueId());
             Inventory inventory = Bukkit.createInventory(holder, chest.getInventory().getSize(),
@@ -65,13 +68,17 @@ public final class PerPlayerLootFeature implements Listener {
                     return;
                 }
             } else {
-                generate(chest, player, inventory);
+                overflowItems = generate(chest, player, inventory);
             }
             if (!save(holder)) {
                 player.sendMessage(org.bukkit.ChatColor.RED + "This chest's loot could not be safely saved. Please try again.");
                 return;
             }
             active.put(activeKey, holder);
+        }
+        for (ItemStack overflow : overflowItems) {
+            var leftover = player.getInventory().addItem(overflow);
+            leftover.values().forEach(stack -> player.getWorld().dropItemNaturally(player.getLocation(), stack));
         }
         player.openInventory(holder.getInventory());
     }
@@ -130,18 +137,15 @@ public final class PerPlayerLootFeature implements Listener {
         }
     }
 
-    private void generate(Chest chest, Player player, Inventory inventory) {
+    private List<ItemStack> generate(Chest chest, Player player, Inventory inventory) {
         LootTable table = chest.getLootTable();
-        if (table == null) return;
+        if (table == null) return List.of();
         long seed = chest.getSeed() ^ player.getUniqueId().getMostSignificantBits()
                 ^ player.getUniqueId().getLeastSignificantBits() ^ System.nanoTime();
         LootContext context = new LootContext.Builder(chest.getLocation()).killer(player).build();
         Collection<ItemStack> loot = table.populateLoot(new Random(seed), context);
         var overflow = inventory.addItem(loot.toArray(new ItemStack[0]));
-        overflow.values().forEach(item -> {
-            var leftover = player.getInventory().addItem(item);
-            leftover.values().forEach(stack -> player.getWorld().dropItemNaturally(player.getLocation(), stack));
-        });
+        return new ArrayList<>(overflow.values());
     }
 
     private boolean load(byte[] bytes, Inventory inventory) {
