@@ -25,7 +25,8 @@ public final class GrindstoneFeature implements Listener {
             event.setCancelled(true);
             ItemStack clean = new ItemStack(input.getType(), 1);
             int amount = input.getAmount() - 1;
-            top.setItem(inputSlot, amount <= 0 ? null : new ItemStack(input.getType(), amount));
+            if (amount <= 0) top.setItem(inputSlot, null);
+            else { ItemStack remaining = input.clone(); remaining.setAmount(amount); top.setItem(inputSlot, remaining); }
             var overflow = event.getWhoClicked().getInventory().addItem(clean);
             overflow.values().forEach(item -> event.getWhoClicked().getWorld().dropItemNaturally(event.getWhoClicked().getLocation(), item));
             top.setItem(2, null);
