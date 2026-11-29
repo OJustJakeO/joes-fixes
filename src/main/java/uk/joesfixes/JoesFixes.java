@@ -32,6 +32,8 @@ import uk.joesfixes.features.WorldFeatures;
 public final class JoesFixes extends JavaPlugin {
     private MendingFeature mendingFeature;
     private SpecialBreakCommand specialBreakCommand;
+    private ContainerFeatures containerFeatures;
+    private PerPlayerLootFeature perPlayerLootFeature;
 
     @Override
     public void onEnable() {
@@ -43,13 +45,15 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new DragonFeature(this), this);
         getServer().getPluginManager().registerEvents(new GrindstoneFeature(this), this);
         getServer().getPluginManager().registerEvents(new SpawnRules(this), this);
-        getServer().getPluginManager().registerEvents(new ContainerFeatures(this), this);
+        containerFeatures = new ContainerFeatures(this);
+        getServer().getPluginManager().registerEvents(containerFeatures, this);
         getServer().getPluginManager().registerEvents(new PortalFeature(this), this);
         getServer().getPluginManager().registerEvents(new PlacementFeatures(this), this);
         getServer().getPluginManager().registerEvents(new DispenserFeatures(this), this);
         getServer().getPluginManager().registerEvents(new BeaconFeature(this), this);
         getServer().getPluginManager().registerEvents(new StructureRespawnFeature(this), this);
-        getServer().getPluginManager().registerEvents(new PerPlayerLootFeature(this), this);
+        perPlayerLootFeature = new PerPlayerLootFeature(this);
+        getServer().getPluginManager().registerEvents(perPlayerLootFeature, this);
         getServer().getPluginManager().registerEvents(new MiscFeatures(this), this);
         getServer().getPluginManager().registerEvents(new ServerRestrictions(this), this);
         getServer().getPluginManager().registerEvents(new AxeCoralFeature(this), this);
@@ -63,6 +67,12 @@ public final class JoesFixes extends JavaPlugin {
         specialBreakCommand = new SpecialBreakCommand(this);
         RecipeFeatures.register(this);
         getLogger().info("Joe's Fix's enabled for Paper 26.3.");
+    }
+
+    @Override
+    public void onDisable() {
+        if (containerFeatures != null) containerFeatures.saveAll();
+        if (perPlayerLootFeature != null) perPlayerLootFeature.saveAll();
     }
 
     @Override
