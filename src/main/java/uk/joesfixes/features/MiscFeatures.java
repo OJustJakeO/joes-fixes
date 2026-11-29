@@ -85,6 +85,9 @@ public final class MiscFeatures implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void unclaimLongOfflinePets(PlayerInteractEntityEvent event) {
         if (!(event.getRightClicked() instanceof Tameable tameable) || tameable.getOwner() == null) return;
+        org.bukkit.entity.EntityType type = tameable.getType();
+        if (type != org.bukkit.entity.EntityType.WOLF && type != org.bukkit.entity.EntityType.CAT
+                && type != org.bukkit.entity.EntityType.PARROT && type != org.bukkit.entity.EntityType.HORSE) return;
         ItemStack held = event.getHand() == org.bukkit.inventory.EquipmentSlot.HAND
                 ? event.getPlayer().getInventory().getItemInMainHand()
                 : event.getPlayer().getInventory().getItemInOffHand();
