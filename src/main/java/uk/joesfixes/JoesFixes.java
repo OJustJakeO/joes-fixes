@@ -8,6 +8,7 @@ import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
 import uk.joesfixes.features.CoreFeatures;
 import uk.joesfixes.features.RecipeFeatures;
+import uk.joesfixes.features.WorldFeatures;
 
 public final class JoesFixes extends JavaPlugin {
     @Override
@@ -16,6 +17,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new CoreFeatures(this), this);
         getServer().getPluginManager().registerEvents(new CompostFeature(this), this);
         getServer().getPluginManager().registerEvents(new ClaimFeatures(this), this);
+        getServer().getPluginManager().registerEvents(new WorldFeatures(this), this);
         RecipeFeatures.register(this);
         getLogger().info("Joe's Fix's enabled for Paper 26.3.");
     }
