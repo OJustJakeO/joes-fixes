@@ -27,6 +27,16 @@ dragon:
     dragon-head: 30
     dragon-breath: 40
   extra-egg-chance: 0.1
+  last-monthly-egg: ''
+
+special-break:
+  # Blocks the claim owner may use /iwanttobreakthisblock on.
+  blocks:
+    - SPAWNER
+    - END_PORTAL_FRAME
+    - BUDDING_AMETHYST
+    - TRIAL_SPAWNER
+    - VAULT
 
 messages:
   prefix: '&8[&6Joe''s Fix''s&8] &r'
