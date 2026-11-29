@@ -10,6 +10,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -95,6 +97,23 @@ public final class PerPlayerLootFeature implements Listener {
                 return;
             }
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void protectPersonalLootFromEntityExplosions(EntityExplodeEvent event) {
+        event.blockList().removeIf(this::isPersonalLootChest);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void protectPersonalLootFromBlockExplosions(BlockExplodeEvent event) {
+        event.blockList().removeIf(this::isPersonalLootChest);
+    }
+
+    private boolean isPersonalLootChest(Block block) {
+        if (!(block.getState() instanceof Chest chest) || chest.getLootTable() == null) return false;
+        String prefix = block.getWorld().getUID() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ() + ":";
+        if (active.keySet().stream().anyMatch(key -> key.startsWith(prefix))) return true;
+        return chest.getPersistentDataContainer().getKeys().stream().anyMatch(key -> key.getNamespace().equals(plugin.getName().toLowerCase(java.util.Locale.ROOT)) && key.getKey().startsWith("loot_"));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
