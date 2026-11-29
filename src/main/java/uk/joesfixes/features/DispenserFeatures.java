@@ -13,6 +13,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.inventory.CookingRecipe;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Iterator;
@@ -30,13 +31,12 @@ public final class DispenserFeatures implements Listener {
         Material type = item.getType();
 
         if (target.getState() instanceof Campfire campfire) {
-            ItemStack cooked = cookingResult(item);
-            if (cooked == null) return;
+            if (cookingResult(item) == null) return;
             int slot = firstEmptyCampfireSlot(campfire);
             if (slot < 0) return;
             event.setCancelled(true);
             removeOne(dispenser, type);
-            campfire.getInventory().setItem(slot, item.clone());
+            campfire.setItem(slot, item.clone());
             campfire.setCookTime(slot, 0);
             campfire.setCookTimeTotal(slot, 100);
             campfire.update(true, false);
@@ -44,34 +44,37 @@ public final class DispenserFeatures implements Listener {
         }
 
         if (type == Material.WATER_BUCKET || type == Material.LAVA_BUCKET || type == Material.BUCKET) {
-            if (handleCauldron(event, dispenser, target, type)) return;
+            if (handleCauldron(dispenser, target, type, event)) return;
         }
 
         if (type == Material.PUMPKIN && target.getType().isAir() && target.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()) {
             event.setCancelled(true);
             removeOne(dispenser, type);
             target.setType(Material.PUMPKIN, true);
-            if (target.getBlockData() instanceof Directional directional) directional.setFacing(dispenser.getBlockData() instanceof Directional d ? d.getFacing() : org.bukkit.block.BlockFace.NORTH);
+            if (target.getBlockData() instanceof Directional pumpkinData && dispenser.getBlockData() instanceof Directional dispenserData) {
+                pumpkinData.setFacing(dispenserData.getFacing());
+                target.setBlockData(pumpkinData, true);
+            }
             return;
         }
 
         if (type == Material.SHEARS && target.getType() == Material.PUMPKIN) {
             event.setCancelled(true);
-            removeOne(dispenser, type);
+            damageShears(dispenser);
             target.setType(Material.CARVED_PUMPKIN, true);
             target.getWorld().dropItemNaturally(target.getLocation(), new ItemStack(Material.PUMPKIN_SEEDS, 4));
         }
     }
 
-    private boolean handleCauldron(BlockDispenseEvent event, Dispenser dispenser, Block target, Material item) {
+    private boolean handleCauldron(Dispenser dispenser, Block target, Material item, BlockDispenseEvent event) {
         Material block = target.getType();
         if (item == Material.WATER_BUCKET && (block == Material.CAULDRON || block == Material.WATER_CAULDRON)) {
             event.setCancelled(true);
             removeOne(dispenser, item);
             addItem(dispenser, new ItemStack(Material.BUCKET));
-            if (block == Material.CAULDRON) target.setType(Material.WATER_CAULDRON, false);
+            target.setType(Material.WATER_CAULDRON, false);
             Levelled data = (Levelled) target.getBlockData();
-            data.setLevel(Math.min(data.getMaximumLevel(), data.getLevel() + 1));
+            data.setLevel(data.getMaximumLevel());
             target.setBlockData(data, false);
             return true;
         }
@@ -113,8 +116,8 @@ public final class DispenserFeatures implements Listener {
     }
 
     private int firstEmptyCampfireSlot(Campfire campfire) {
-        for (int slot = 0; slot < campfire.getInventory().getSize(); slot++) {
-            ItemStack item = campfire.getInventory().getItem(slot);
+        for (int slot = 0; slot < campfire.getSize(); slot++) {
+            ItemStack item = campfire.getItem(slot);
             if (item == null || item.getType().isAir()) return slot;
         }
         return -1;
@@ -123,6 +126,19 @@ public final class DispenserFeatures implements Listener {
     private void removeOne(Dispenser dispenser, Material type) {
         dispenser.getInventory().removeItem(new ItemStack(type, 1));
         dispenser.update(true, false);
+    }
+
+    private void damageShears(Dispenser dispenser) {
+        for (int slot = 0; slot < dispenser.getInventory().getSize(); slot++) {
+            ItemStack stack = dispenser.getInventory().getItem(slot);
+            if (stack == null || stack.getType() != Material.SHEARS) continue;
+            if (!(stack.getItemMeta() instanceof Damageable meta)) return;
+            int damage = meta.getDamage() + 1;
+            if (damage >= stack.getType().getMaxDurability()) dispenser.getInventory().setItem(slot, null);
+            else { meta.setDamage(damage); stack.setItemMeta(meta); dispenser.getInventory().setItem(slot, stack); }
+            dispenser.update(true, false);
+            return;
+        }
     }
 
     private void addItem(Dispenser dispenser, ItemStack item) {
