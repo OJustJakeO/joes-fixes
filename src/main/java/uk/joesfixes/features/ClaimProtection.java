@@ -19,7 +19,7 @@ public final class ClaimProtection {
         try {
             Method allowBuild = claim.getClass().getMethod("allowBuild", Player.class, Material.class);
             return allowBuild.invoke(claim, player, material) == null;
-        } catch (ReflectiveOperationException ex) {
+        } catch (ReflectiveOperationException | RuntimeException ex) {
             plugin.getLogger().warning("Claim build check failed; blocking custom block change for safety: " + ex.getMessage());
             return false;
         }
