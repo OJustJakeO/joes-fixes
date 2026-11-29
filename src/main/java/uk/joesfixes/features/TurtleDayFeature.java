@@ -34,12 +34,12 @@ public final class TurtleDayFeature implements Listener, Runnable {
     @EventHandler
     public void onChunkLoad(ChunkLoadEvent event) { scanChunk(event.getChunk()); }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onEggPlace(BlockPlaceEvent event) {
         if (event.getBlockPlaced().getType() == Material.TURTLE_EGG) add(event.getBlockPlaced());
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onEggBreak(BlockBreakEvent event) {
         if (event.getBlock().getType() == Material.TURTLE_EGG) remove(event.getBlock());
     }
