@@ -14,7 +14,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class PlacementFeatures implements Listener {
-    public PlacementFeatures(JavaPlugin plugin) {}
+    private final JavaPlugin plugin;
+    public PlacementFeatures(JavaPlugin plugin) { this.plugin = plugin; }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void placeCandlesAndPetalsUnsupported(PlayerInteractEvent event) {
@@ -27,7 +28,7 @@ public final class PlacementFeatures implements Listener {
         boolean petals = type == Material.PINK_PETALS;
         if (!candle && !petals) return;
         Block target = clicked.getRelative(event.getBlockFace());
-        if (!target.getType().isAir()) return;
+        if (!target.getType().isAir() || !ClaimProtection.canPlayerBuild(plugin, event.getPlayer(), target.getLocation(), type)) return;
         event.setCancelled(true);
         target.setType(type, false);
         held.setAmount(held.getAmount() - 1);
@@ -55,7 +56,7 @@ public final class PlacementFeatures implements Listener {
             case WEATHERED_COPPER -> Material.OXIDIZED_COPPER;
             default -> null;
         };
-        if (next == null) return;
+        if (next == null || !ClaimProtection.canPlayerBuild(plugin, event.getPlayer(), clicked.getLocation(), next)) return;
         event.setCancelled(true);
         held.setType(next);
         levelled.setLevel(levelled.getLevel() - 1);
