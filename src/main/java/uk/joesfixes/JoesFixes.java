@@ -3,16 +3,21 @@ package uk.joesfixes;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
 import uk.joesfixes.features.CoreFeatures;
 import uk.joesfixes.features.DragonFeature;
+import uk.joesfixes.features.MendingFeature;
 import uk.joesfixes.features.RecipeFeatures;
 import uk.joesfixes.features.SpawnRules;
 import uk.joesfixes.features.WorldFeatures;
 
 public final class JoesFixes extends JavaPlugin {
+    private MendingFeature mendingFeature;
+
     @Override
     public void onEnable() {
         saveDefaultConfig();
@@ -22,12 +27,27 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new WorldFeatures(this), this);
         getServer().getPluginManager().registerEvents(new DragonFeature(this), this);
         getServer().getPluginManager().registerEvents(new SpawnRules(this), this);
+        mendingFeature = new MendingFeature(this);
+        getServer().getPluginManager().registerEvents(mendingFeature, this);
         RecipeFeatures.register(this);
         getLogger().info("Joe's Fix's enabled for Paper 26.3.");
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("sneakclickmending")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("This command can only be used in-game.");
+                return true;
+            }
+            byte current = player.getPersistentDataContainer().getOrDefault(
+                    mendingFeature.getToggleKey(), PersistentDataType.BYTE, (byte) 1);
+            byte next = (byte) (current == 0 ? 1 : 0);
+            player.getPersistentDataContainer().set(mendingFeature.getToggleKey(), PersistentDataType.BYTE, next);
+            player.sendMessage(next == 1 ? ChatColor.GREEN + "Sneak-click mending enabled."
+                    : ChatColor.YELLOW + "Sneak-click mending disabled.");
+            return true;
+        }
         if (!command.getName().equalsIgnoreCase("joesfixes")) return false;
         if (!sender.hasPermission("joesfixes.admin")) {
             sender.sendMessage(ChatColor.RED + "You do not have permission.");
