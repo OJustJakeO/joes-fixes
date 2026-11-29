@@ -41,6 +41,14 @@ public final class CoreFeatures implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void silkTouchVines(BlockBreakEvent event) {
+        if (event.getBlock().getType() != Material.VINE) return;
+        if (!event.getPlayer().getInventory().getItemInMainHand().containsEnchantment(org.bukkit.enchantments.Enchantment.SILK_TOUCH)) return;
+        event.setDropItems(false);
+        event.getBlock().getWorld().dropItemNaturally(event.getBlock().getLocation(), new ItemStack(Material.VINE));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void frameSpecialItems(PlayerInteractEntityEvent event) {
         if (!(event.getRightClicked() instanceof org.bukkit.entity.ItemFrame frame)) return;
         ItemStack held = event.getHand() == EquipmentSlot.HAND ? event.getPlayer().getInventory().getItemInMainHand() : event.getPlayer().getInventory().getItemInOffHand();
