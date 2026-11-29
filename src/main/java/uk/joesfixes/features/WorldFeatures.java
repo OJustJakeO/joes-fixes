@@ -17,7 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class WorldFeatures implements Listener {
-    public WorldFeatures(JavaPlugin plugin) {}
+    private final JavaPlugin plugin;
+    public WorldFeatures(JavaPlugin plugin) { this.plugin = plugin; }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void spongeAbsorbsLava(PlayerInteractEvent event) {
@@ -33,6 +34,7 @@ public final class WorldFeatures implements Listener {
             if (b.getType() == Material.LAVA) lava.add(b);
         }
         if (lava.isEmpty()) return;
+        for (Block b : lava) if (!ClaimProtection.canPlayerBuild(plugin, event.getPlayer(), b.getLocation(), Material.LAVA)) return;
         event.setCancelled(true);
         for (Block b : lava) b.setType(Material.AIR, false);
         held.setAmount(held.getAmount() - 1);
@@ -55,7 +57,7 @@ public final class WorldFeatures implements Listener {
             if (face == org.bukkit.block.BlockFace.UP || face == org.bukkit.block.BlockFace.DOWN) continue;
             if (below.getRelative(face).getType().isSolid()) hasSupport = true;
         }
-        if (!hasSupport) return;
+        if (!hasSupport || !ClaimProtection.canPlayerBuild(plugin, event.getPlayer(), below.getLocation(), Material.VINE)) return;
         event.setCancelled(true);
         below.setBlockData(copy, true);
         held.setAmount(held.getAmount() - 1);
@@ -75,11 +77,12 @@ public final class WorldFeatures implements Listener {
             int dz = org.bukkit.util.NumberConversions.floor(Math.random() * 7) - 3;
             Block soil = clicked.getRelative(dx, 0, dz);
             Block plant = soil.getRelative(org.bukkit.block.BlockFace.UP);
-            if (!plant.getType().isAir() || !isRoseSoil(soil.getType())) continue;
+            if (!plant.getType().isAir() || !isRoseSoil(soil.getType())
+                    || !ClaimProtection.canPlayerBuild(plugin, event.getPlayer(), plant.getLocation(), Material.WITHER_ROSE)) continue;
             plant.setType(Material.WITHER_ROSE, true);
             placed++;
         }
-        held.setAmount(held.getAmount() - 1);
+        if (placed > 0) held.setAmount(held.getAmount() - 1);
         clicked.getWorld().playEffect(clicked.getLocation(), org.bukkit.Effect.BONE_MEAL_USE, 0);
     }
 
