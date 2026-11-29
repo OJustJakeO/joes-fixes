@@ -214,6 +214,17 @@ public final class ContainerFeatures implements Listener {
         return block.getWorld().getUID() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ();
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventHopperInterferenceWithOpenBarrels(InventoryMoveItemEvent event) {
+        if (!plugin.getConfig().getBoolean("features.enlarged-barrels", true)) return;
+        if (isOpenBarrelInventory(event.getSource()) || isOpenBarrelInventory(event.getDestination())) event.setCancelled(true);
+    }
+
+    private boolean isOpenBarrelInventory(Inventory inventory) {
+        if (!(inventory.getHolder() instanceof Barrel barrel)) return false;
+        return openBarrels.containsKey(key(barrel.getBlock()));
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void furnaceItemFilterClick(InventoryClickEvent event) {
         if (!plugin.getConfig().getBoolean("features.furnace-item-filter", true)) return;
