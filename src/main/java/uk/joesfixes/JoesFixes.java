@@ -22,6 +22,7 @@ import uk.joesfixes.features.PortalFeature;
 import uk.joesfixes.features.RecipeFeatures;
 import uk.joesfixes.features.SpawnRules;
 import uk.joesfixes.features.StructureRespawnFeature;
+import uk.joesfixes.features.TurtleDayFeature;
 import uk.joesfixes.features.WorldFeatures;
 
 public final class JoesFixes extends JavaPlugin {
@@ -45,6 +46,10 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new StructureRespawnFeature(this), this);
         getServer().getPluginManager().registerEvents(new PerPlayerLootFeature(this), this);
         getServer().getPluginManager().registerEvents(new MiscFeatures(this), this);
+        TurtleDayFeature turtleFeature = new TurtleDayFeature(this);
+        getServer().getPluginManager().registerEvents(turtleFeature, this);
+        turtleFeature.scanLoadedChunks();
+        getServer().getScheduler().runTaskTimer(this, turtleFeature, 1200L, 1200L);
         mendingFeature = new MendingFeature(this);
         getServer().getPluginManager().registerEvents(mendingFeature, this);
         specialBreakCommand = new SpecialBreakCommand(this);
