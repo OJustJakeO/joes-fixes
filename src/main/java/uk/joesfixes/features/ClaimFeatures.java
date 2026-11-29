@@ -45,7 +45,7 @@ public final class ClaimFeatures implements Listener {
             Class<?> raw = Class.forName("me.ryanhamshire.GriefPrevention.events.ClaimPermissionCheckEvent");
             Class<? extends Event> eventClass = raw.asSubclass(Event.class);
             EventExecutor executor = (listener, event) -> handleGriefPreventionPermission(event);
-            Bukkit.getPluginManager().registerEvent(eventClass, this, EventPriority.NORMAL, executor, plugin, false);
+            Bukkit.getPluginManager().registerEvent(eventClass, this, EventPriority.LOWEST, executor, plugin, false);
             plugin.getLogger().info("GriefPrevention public-container permission hook registered.");
         } catch (ReflectiveOperationException | IllegalArgumentException ex) {
             plugin.getLogger().warning("Could not register GriefPrevention public-container hook: " + ex.getMessage());
