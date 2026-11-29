@@ -137,6 +137,8 @@ public final class PerPlayerLootFeature implements Listener {
             plugin.getServer().getScheduler().runTask(plugin, () -> save(holder));
     }
 
+    public void saveAll() { autosave(); }
+
     private void autosave() {
         for (PlayerLootHolder holder : active.values()) save(holder);
     }
