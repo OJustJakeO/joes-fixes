@@ -47,7 +47,8 @@ public final class PerPlayerLootFeature implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void openPlayerLootChest(PlayerInteractEvent event) {
-        if (!plugin.getConfig().getBoolean("features.per-player-loot", true)) return;
+        if (!plugin.getConfig().getBoolean("features.per-player-loot", true)
+                || !plugin.getConfig().getBoolean("features.natural-loot-refill", true)) return;
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Block block = event.getClickedBlock();
         if (block == null || !(block.getState() instanceof Chest chest) || chest.getLootTable() == null) return;
