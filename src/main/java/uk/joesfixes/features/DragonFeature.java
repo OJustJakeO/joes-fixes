@@ -20,28 +20,41 @@ public final class DragonFeature implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void customDragonDrops(EntityDeathEvent event) {
         if (!(event.getEntity() instanceof EnderDragon)) return;
-        event.getDrops().removeIf(item -> item.getType() == Material.DRAGON_EGG
-                || item.getType() == Material.ELYTRA || item.getType() == Material.DRAGON_HEAD
-                || item.getType() == Material.DRAGON_BREATH);
 
-        double roll = ThreadLocalRandom.current().nextDouble() * 100.0;
-        Material reward = roll < 30.0 ? Material.ELYTRA : roll < 60.0 ? Material.DRAGON_HEAD : Material.DRAGON_BREATH;
-        event.getDrops().add(new ItemStack(reward));
+        if (plugin.getConfig().getBoolean("features.dragon-drops", true)) {
+            event.getDrops().removeIf(item -> item.getType() == Material.DRAGON_EGG
+                    || item.getType() == Material.ELYTRA || item.getType() == Material.DRAGON_HEAD
+                    || item.getType() == Material.DRAGON_BREATH);
 
-        if (ThreadLocalRandom.current().nextDouble() < 0.001) event.getDrops().add(new ItemStack(Material.DRAGON_EGG));
+            double elytra = Math.max(0.0, plugin.getConfig().getDouble("dragon.drops.elytra", 30.0));
+            double head = Math.max(0.0, plugin.getConfig().getDouble("dragon.drops.dragon-head", 30.0));
+            double breath = Math.max(0.0, plugin.getConfig().getDouble("dragon.drops.dragon-breath", 40.0));
+            double total = elytra + head + breath;
+            if (total > 0.0) {
+                double roll = ThreadLocalRandom.current().nextDouble(total);
+                Material reward = roll < elytra ? Material.ELYTRA
+                        : roll < elytra + head ? Material.DRAGON_HEAD : Material.DRAGON_BREATH;
+                event.getDrops().add(new ItemStack(reward));
+            }
 
+            double extraEggChance = Math.max(0.0, Math.min(100.0, plugin.getConfig().getDouble("dragon.extra-egg-chance", 0.1)));
+            if (ThreadLocalRandom.current().nextDouble(100.0) < extraEggChance)
+                event.getDrops().add(new ItemStack(Material.DRAGON_EGG));
+        }
+
+        if (!plugin.getConfig().getBoolean("features.dragon-monthly-egg", true)) return;
         String thisMonth = YearMonth.now().toString();
         String lastMonth = plugin.getConfig().getString("dragon.last-monthly-egg", "");
-        if (!thisMonth.equals(lastMonth)) {
-            plugin.getConfig().set("dragon.last-monthly-egg", thisMonth);
-            plugin.saveConfig();
-            Player killer = event.getEntity().getKiller();
-            if (killer != null) {
-                var overflow = killer.getInventory().addItem(new ItemStack(Material.DRAGON_EGG));
-                overflow.values().forEach(item -> killer.getWorld().dropItemNaturally(killer.getLocation(), item));
-            } else {
-                event.getDrops().add(new ItemStack(Material.DRAGON_EGG));
-            }
+        if (thisMonth.equals(lastMonth)) return;
+
+        Player killer = event.getEntity().getKiller();
+        if (killer != null) {
+            var overflow = killer.getInventory().addItem(new ItemStack(Material.DRAGON_EGG));
+            overflow.values().forEach(item -> killer.getWorld().dropItemNaturally(killer.getLocation(), item));
+        } else {
+            event.getDrops().add(new ItemStack(Material.DRAGON_EGG));
         }
+        plugin.getConfig().set("dragon.last-monthly-egg", thisMonth);
+        plugin.saveConfig();
     }
 }
