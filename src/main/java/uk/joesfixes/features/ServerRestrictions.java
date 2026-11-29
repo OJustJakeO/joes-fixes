@@ -17,6 +17,7 @@ import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.raid.RaidTriggerEvent;
+import io.papermc.paper.event.entity.ShulkerDuplicateEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -25,6 +26,9 @@ import java.lang.reflect.Method;
 public final class ServerRestrictions implements Listener {
     private final JavaPlugin plugin;
     public ServerRestrictions(JavaPlugin plugin) { this.plugin = plugin; }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventShulkerDuplication(ShulkerDuplicateEvent event) { event.setCancelled(true); }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void preventStackedRaids(RaidTriggerEvent event) {
