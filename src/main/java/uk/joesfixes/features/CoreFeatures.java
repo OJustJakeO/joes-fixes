@@ -127,7 +127,7 @@ public final class CoreFeatures implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void glowBerryGlow(PlayerItemConsumeEvent event) {
-        if (event.getItem().getType() != Material.GLOW_BERRIES) return;
+        if (event.getItem().getType() != Material.GLOW_BERRIES || !plugin.getConfig().getBoolean("features.glow-berries-glowing", true)) return;
         Player player = event.getPlayer();
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (player.isOnline()) player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.GLOWING, 200, 0, true, true));
