@@ -14,7 +14,8 @@ import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class PortalFeature implements Listener {
-    public PortalFeature(JavaPlugin plugin) {}
+    private final JavaPlugin plugin;
+    public PortalFeature(JavaPlugin plugin) { this.plugin = plugin; }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void igniteCryingObsidianPortal(PlayerInteractEvent event) {
@@ -25,7 +26,7 @@ public final class PortalFeature implements Listener {
         if (clicked == null || !isFrame(clicked.getType())) return;
         Block interior = clicked.getRelative(event.getBlockFace());
         if (!interior.getType().isAir()) return;
-        boolean created = tryCreatePortal(interior, true) || tryCreatePortal(interior, false);
+        boolean created = tryCreatePortal(interior, true, event.getPlayer()) || tryCreatePortal(interior, false, event.getPlayer());
         if (!created) return;
         event.setCancelled(true);
         if (tool.getType() == Material.FIRE_CHARGE) tool.setAmount(tool.getAmount() - 1);
@@ -33,7 +34,7 @@ public final class PortalFeature implements Listener {
         event.getPlayer().playSound(interior.getLocation(), org.bukkit.Sound.ITEM_FLINTANDSTEEL_USE, 1f, 1f);
     }
 
-    private boolean tryCreatePortal(Block clickedInterior, boolean xAxis) {
+    private boolean tryCreatePortal(Block clickedInterior, boolean xAxis, org.bukkit.entity.Player player) {
         int clickedX = clickedInterior.getX();
         int clickedY = clickedInterior.getY();
         int clickedZ = clickedInterior.getZ();
@@ -56,6 +57,12 @@ public final class PortalFeature implements Listener {
                     }
                 }
                 if (!valid || !inside(clickedInterior, base, xAxis)) continue;
+                boolean allowed = true;
+                for (int width = 1; width <= 2 && allowed; width++) for (int height = 1; height <= 3; height++) {
+                    Block portalBlock = relative(base, xAxis, width, height);
+                    if (!ClaimProtection.canPlayerBuild(plugin, player, portalBlock.getLocation(), Material.NETHER_PORTAL)) { allowed = false; break; }
+                }
+                if (!allowed) continue;
                 for (int width = 1; width <= 2; width++) for (int height = 1; height <= 3; height++) {
                     Block portal = relative(base, xAxis, width, height);
                     var data = BukkitPortalData.create(xAxis);
