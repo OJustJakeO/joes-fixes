@@ -4,6 +4,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
+import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
 import uk.joesfixes.features.CoreFeatures;
 import uk.joesfixes.features.RecipeFeatures;
@@ -14,6 +15,7 @@ public final class JoesFixes extends JavaPlugin {
         saveDefaultConfig();
         getServer().getPluginManager().registerEvents(new CoreFeatures(this), this);
         getServer().getPluginManager().registerEvents(new CompostFeature(this), this);
+        getServer().getPluginManager().registerEvents(new ClaimFeatures(this), this);
         RecipeFeatures.register(this);
         getLogger().info("Joe's Fix's enabled for Paper 26.3.");
     }
