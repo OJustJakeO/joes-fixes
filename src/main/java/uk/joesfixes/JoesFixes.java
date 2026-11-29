@@ -15,6 +15,7 @@ import uk.joesfixes.features.CoreFeatures;
 import uk.joesfixes.features.DispenserFeatures;
 import uk.joesfixes.features.DragonFeature;
 import uk.joesfixes.features.MendingFeature;
+import uk.joesfixes.features.PerPlayerLootFeature;
 import uk.joesfixes.features.PlacementFeatures;
 import uk.joesfixes.features.PortalFeature;
 import uk.joesfixes.features.RecipeFeatures;
@@ -41,6 +42,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new DispenserFeatures(this), this);
         getServer().getPluginManager().registerEvents(new BeaconFeature(this), this);
         getServer().getPluginManager().registerEvents(new StructureRespawnFeature(this), this);
+        getServer().getPluginManager().registerEvents(new PerPlayerLootFeature(this), this);
         mendingFeature = new MendingFeature(this);
         getServer().getPluginManager().registerEvents(mendingFeature, this);
         specialBreakCommand = new SpecialBreakCommand(this);
