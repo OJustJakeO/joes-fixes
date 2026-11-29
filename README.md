@@ -1,60 +1,71 @@
 # Joe's Fix's
 
-A standalone custom gameplay plugin targeting **Paper 26.3** and **Java 25**, with GriefPrevention claim integration. This repository is independent of any other project.
+Standalone custom gameplay plugin for **Paper 26.3**, built with **Java 25**, using **GriefPrevention** for claim checks. This repository and its JAR are independent of all other plugins/projects.
 
 ## Build
-
-Install JDK 25 and Maven, then run:
 
 ```sh
 mvn clean package
 ```
 
-The plugin JAR is written to `target/`. GitHub Actions builds the project on pushes and pull requests and publishes the JAR as a workflow artifact.
+Requires JDK 25 and Maven. The JAR is generated in `target/`. GitHub Actions runs a build on pushes and pull requests and uploads the resulting JAR as an artifact.
 
 ## Install
 
-1. Download the built JAR from the latest successful GitHub Actions build artifact.
-2. Put it in your server's `plugins` folder.
-3. Restart the server.
+1. Download the JAR artifact from the latest successful build in the repository's **Actions** tab.
+2. Place it in your server's `plugins` directory.
+3. Restart Paper.
 4. Configure `plugins/JoesFixes/config.yml`.
 
-## Implemented modules
+## Implemented features
 
-- Silk-touch glow lichen
-- Diamond-toggle invisible item frames and slime-ball rotation locks
-- Named mob silencing and `baby` age lock
+### Blocks and world interactions
+- Silk-touch glow lichen (vines retain vanilla silk-touch behaviour)
+- Axe-strip mushroom caps into mushroom stems
+- Bonemeal coral blocks/fans to grow coral structures
+- Bonemeal vines and wither roses
+- Candles and pink petals can be placed unsupported
+- Crying obsidian works in manually ignited Nether portal frames
+- Cobblestone → gravel and gravel → sand stonecutter recipes
+- Sponges absorb nearby lava; wet sponges use a larger radius; sponge is consumed
+- Water cauldrons oxidize copper items by one stage per water level
+- Redstone-controlled beacons and effects disabled by an opaque block above
 - Glow berries grant glowing
-- Custom composter chances and bone-meal harvest
-- Cobblestone-to-gravel and gravel-to-sand stonecutter recipes
-- Sponge lava absorption; wet sponge uses a larger radius
-- Bonemeal vine growth and wither-rose spread
-- Crying obsidian portal frame support
-- Unsupported candle and pink-petal placement
-- Cauldron water oxidizes copper items
-- Redstone/obstruction beacon control
-- 54-slot barrels with persistent storage
-- Furnace filter sends non-cookable input to output
-- Dispenser campfire, cauldron and pumpkin interactions
-- Custom dragon reward drops and a monthly first-kill dragon egg
-- Spawn restrictions, iron-golem rate limiting and daytime turtle egg hatching
-- Structure-based mob respawns
-- Per-player natural loot chest inventories
-- Cartography-table empty map duplication with paper
-- Swift Sneak librarian offer and fisherman salmon-bucket offer
-- Pet unclaim after 60+ days offline by lead interaction
-- GriefPrevention-aware protected mobs, natural loot chest owner-only breaking and special block command
+- Daytime turtle egg hatching
 
-## Commands
+### Containers and items
+- Diamond toggles item frame visibility; slime ball toggles rotation lock
+- 54-slot barrels with persistent custom inventory storage
+- Furnace filter routes non-cookable input into the output slot when it can fit
+- Dispensers can load campfires, fill/drain cauldrons, place pumpkins and carve pumpkins
+- Named `public` containers and villagers bypass claim interaction denial
+- Natural loot chests provide independent persistent loot per player
+- Grindstone cleans NBT from shulker boxes and beehives
+- Empty maps duplicate with paper in cartography tables
+- Custom composter chances (see `CompostFeature.java` for the exact chance table)
 
-- `/joesfixes reload` — reload configuration (permission `joesfixes.admin`)
-- `/sneakclickmending` — toggle sneak-right-click mending (permission `joesfixes.mending`)
-- `/iwanttobreakthisblock` — break a configured special block while standing in your own claim (permission `joesfixes.specialbreak`)
+### Mobs and server rules
+- Named mobs can be silenced; `baby` names prevent age-up
+- Silenced withers have their boss bar hidden
+- Protected named mobs use GriefPrevention trust checks
+- Structure respawns for shulkers, piglins, piglin brutes, evokers, vindicators, allays and desert village camels
+- Bats spawn only on Halloween and above sea level
+- Iron golem rolling cap: 10 within 112 blocks per 60 seconds
+- Prevents patrol spawns, portal-spawned zombified piglins, zombies targeting villagers and allay/shulker duplication
+- Cancels overlapping raids
+- Piston TNT movement/duper patterns are blocked
+- Growth, spread, cooking, natural mob spawning and entity block changes are paused near AFK players (EssentialsX AFK detection or `afk` metadata)
+- Villager AI is disabled in enclosed 1×1 cells and restored when opened
+- Pets owned by players offline for 60+ days can be unclaimed by right-clicking with a lead
+- Librarians can offer Swift Sneak; fishermen can offer salmon buckets
 
-## Claim integration
+### Commands
+- `/joesfixes reload` — reload config (`joesfixes.admin`)
+- `/sneakclickmending` — toggle sneak-right-click repair using XP (`joesfixes.mending`)
+- `/iwanttobreakthisblock` — break a configured special block while inside your own claim (`joesfixes.specialbreak`)
 
-GriefPrevention is a soft dependency. Claim API access is resolved at runtime so the plugin can load without bundling GriefPrevention classes.
+The special-break block list is configurable under `special-break.blocks`.
 
-## Notes
+## Development status
 
-This is still under active implementation. Some requested features remain to be completed and the JAR should be treated as a development build until tested on a live Paper 26.3 test server.
+The code is compiling through GitHub Actions. It is still a development build and needs live gameplay testing on a Paper 26.3 test server before being considered production-ready. Some mechanics use Bukkit/Paper events and claim API reflection, so please test with your exact GriefPrevention build and world settings.
