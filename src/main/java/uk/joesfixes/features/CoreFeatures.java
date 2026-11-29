@@ -96,6 +96,7 @@ public final class CoreFeatures implements Listener {
                 if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) wither.getBossBar().setVisible(false);
             } else if (pdc.has(silencedByName, PersistentDataType.BYTE)) {
                 mob.setSilent(false);
+                mob.setCustomNameVisible(true);
                 pdc.remove(silencedByName);
                 if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) wither.getBossBar().setVisible(true);
             }
