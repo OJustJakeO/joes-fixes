@@ -72,7 +72,7 @@ public final class ServerRestrictions implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void disableSpreadNearAfk(BlockSpreadEvent event) {
-        if (nearAfk(event.getBlock().getLocation(), 16)) event.setCancelled(true);
+        if (nearAfk(event.getBlock().getLocation(), afkRadius())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -87,7 +87,7 @@ public final class ServerRestrictions implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void disableNaturalMobsNearAfk(CreatureSpawnEvent event) {
-        if (event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.NATURAL && nearAfk(event.getLocation(), 16)) event.setCancelled(true);
+        if (event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.NATURAL && nearAfk(event.getLocation(), afkRadius())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
