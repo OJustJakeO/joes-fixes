@@ -59,7 +59,7 @@ The special-break block list is configurable under `special-break.blocks`.
 
 ## Persistent data locations
 
-- `plugins/JoesFixes/large-barrels/` — overflow barrel inventory files.
+- `plugins/JoesFixes/large-barrels/` — all 54-slot barrel inventory files.
 - `plugins/JoesFixes/personal-loot/` — per-player natural chest inventories.
 
 Back up the entire `plugins/JoesFixes/` folder together with your world folders.
