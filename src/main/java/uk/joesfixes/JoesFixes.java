@@ -19,6 +19,7 @@ import uk.joesfixes.features.PlacementFeatures;
 import uk.joesfixes.features.PortalFeature;
 import uk.joesfixes.features.RecipeFeatures;
 import uk.joesfixes.features.SpawnRules;
+import uk.joesfixes.features.StructureRespawnFeature;
 import uk.joesfixes.features.WorldFeatures;
 
 public final class JoesFixes extends JavaPlugin {
@@ -39,6 +40,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new PlacementFeatures(this), this);
         getServer().getPluginManager().registerEvents(new DispenserFeatures(this), this);
         getServer().getPluginManager().registerEvents(new BeaconFeature(this), this);
+        getServer().getPluginManager().registerEvents(new StructureRespawnFeature(this), this);
         mendingFeature = new MendingFeature(this);
         getServer().getPluginManager().registerEvents(mendingFeature, this);
         specialBreakCommand = new SpecialBreakCommand(this);
