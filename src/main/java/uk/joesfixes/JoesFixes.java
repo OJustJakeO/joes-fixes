@@ -15,6 +15,7 @@ import uk.joesfixes.features.ContainerFeatures;
 import uk.joesfixes.features.CoreFeatures;
 import uk.joesfixes.features.DispenserFeatures;
 import uk.joesfixes.features.DragonFeature;
+import uk.joesfixes.features.GrindstoneFeature;
 import uk.joesfixes.features.MendingFeature;
 import uk.joesfixes.features.MiscFeatures;
 import uk.joesfixes.features.PerPlayerLootFeature;
@@ -40,6 +41,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ClaimFeatures(this), this);
         getServer().getPluginManager().registerEvents(new WorldFeatures(this), this);
         getServer().getPluginManager().registerEvents(new DragonFeature(this), this);
+        getServer().getPluginManager().registerEvents(new GrindstoneFeature(this), this);
         getServer().getPluginManager().registerEvents(new SpawnRules(this), this);
         getServer().getPluginManager().registerEvents(new ContainerFeatures(this), this);
         getServer().getPluginManager().registerEvents(new PortalFeature(this), this);
