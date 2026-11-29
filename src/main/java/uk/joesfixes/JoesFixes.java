@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import uk.joesfixes.commands.SpecialBreakCommand;
+import uk.joesfixes.features.AxeCoralFeature;
 import uk.joesfixes.features.BeaconFeature;
 import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
@@ -48,6 +49,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new PerPlayerLootFeature(this), this);
         getServer().getPluginManager().registerEvents(new MiscFeatures(this), this);
         getServer().getPluginManager().registerEvents(new ServerRestrictions(this), this);
+        getServer().getPluginManager().registerEvents(new AxeCoralFeature(this), this);
         TurtleDayFeature turtleFeature = new TurtleDayFeature(this);
         getServer().getPluginManager().registerEvents(turtleFeature, this);
         turtleFeature.scanLoadedChunks();
