@@ -103,47 +103,80 @@ public final class CoreFeatures implements Listener {
         if (!(event.getRightClicked() instanceof LivingEntity mob)) return;
         ItemStack held = event.getHand() == EquipmentSlot.HAND ? event.getPlayer().getInventory().getItemInMainHand() : event.getPlayer().getInventory().getItemInOffHand();
         if (held.getType() != Material.NAME_TAG) return;
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (!mob.isValid() || mob.getCustomName() == null) return;
-            String name = mob.getCustomName().trim().toLowerCase(java.util.Locale.ROOT);
-            var pdc = mob.getPersistentDataContainer();
-            if (plugin.getConfig().getBoolean("features.named-mob-silencing", true) && isSilenceName(name)) {
-                if (!pdc.has(silencedByName, PersistentDataType.BYTE)) {
-                    pdc.set(originalSilent, PersistentDataType.BYTE, mob.isSilent() ? (byte) 1 : (byte) 0);
-                    pdc.set(originalNameVisible, PersistentDataType.BYTE, mob.isCustomNameVisible() ? (byte) 1 : (byte) 0);
-                    if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null)
-                        pdc.set(originalWitherBarVisible, PersistentDataType.BYTE, wither.getBossBar().isVisible() ? (byte) 1 : (byte) 0);
-                    pdc.set(silencedByName, PersistentDataType.BYTE, (byte) 1);
-                }
-                mob.setSilent(true);
-                mob.setCustomNameVisible(false);
-                if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) wither.getBossBar().setVisible(false);
-            } else if (pdc.has(silencedByName, PersistentDataType.BYTE)) {
-                mob.setSilent(pdc.getOrDefault(originalSilent, PersistentDataType.BYTE, (byte) 0) != 0);
-                mob.setCustomNameVisible(pdc.getOrDefault(originalNameVisible, PersistentDataType.BYTE, (byte) 1) != 0);
-                pdc.remove(silencedByName);
-                pdc.remove(originalSilent);
-                pdc.remove(originalNameVisible);
-                if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) {
-                    wither.getBossBar().setVisible(pdc.getOrDefault(originalWitherBarVisible, PersistentDataType.BYTE, (byte) 1) != 0);
-                    pdc.remove(originalWitherBarVisible);
-                }
+        plugin.getServer().getScheduler().runTask(plugin, () -> applyNameRules(mob));
+    }
+
+    private void applyNameRules(LivingEntity mob) {
+        if (!mob.isValid() || mob.getCustomName() == null) return;
+        String name = mob.getCustomName().trim().toLowerCase(java.util.Locale.ROOT);
+        var pdc = mob.getPersistentDataContainer();
+        if (plugin.getConfig().getBoolean("features.named-mob-silencing", true) && isSilenceName(name)) {
+            if (!pdc.has(silencedByName, PersistentDataType.BYTE)) {
+                pdc.set(originalSilent, PersistentDataType.BYTE, mob.isSilent() ? (byte) 1 : (byte) 0);
+                pdc.set(originalNameVisible, PersistentDataType.BYTE, mob.isCustomNameVisible() ? (byte) 1 : (byte) 0);
+                if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null)
+                    pdc.set(originalWitherBarVisible, PersistentDataType.BYTE, wither.getBossBar().isVisible() ? (byte) 1 : (byte) 0);
+                pdc.set(silencedByName, PersistentDataType.BYTE, (byte) 1);
             }
-            if (mob instanceof org.bukkit.entity.Ageable ageable) {
-                if (plugin.getConfig().getBoolean("features.named-mob-baby-lock", true) && name.equals("baby")) {
-                    if (!pdc.has(babyLockByName, PersistentDataType.BYTE)) {
-                        pdc.set(originalBabyAgeLock, PersistentDataType.BYTE, ageable.getAgeLock() ? (byte) 1 : (byte) 0);
-                        pdc.set(babyLockByName, PersistentDataType.BYTE, (byte) 1);
-                    }
-                    ageable.setBaby();
-                    ageable.setAgeLock(true);
-                } else if (pdc.has(babyLockByName, PersistentDataType.BYTE)) {
-                    ageable.setAgeLock(pdc.getOrDefault(originalBabyAgeLock, PersistentDataType.BYTE, (byte) 0) != 0);
-                    pdc.remove(babyLockByName);
-                    pdc.remove(originalBabyAgeLock);
+            mob.setSilent(true);
+            mob.setCustomNameVisible(false);
+            if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) wither.getBossBar().setVisible(false);
+        } else if (pdc.has(silencedByName, PersistentDataType.BYTE)) {
+            restoreSilence(mob);
+        }
+
+        if (mob instanceof org.bukkit.entity.Ageable ageable) {
+            if (plugin.getConfig().getBoolean("features.named-mob-baby-lock", true) && name.equals("baby")) {
+                if (!pdc.has(babyLockByName, PersistentDataType.BYTE)) {
+                    pdc.set(originalBabyAgeLock, PersistentDataType.BYTE, ageable.getAgeLock() ? (byte) 1 : (byte) 0);
+                    pdc.set(babyLockByName, PersistentDataType.BYTE, (byte) 1);
                 }
+                if (ageable.isAdult()) ageable.setBaby();
+                ageable.setAgeLock(true);
+            } else if (pdc.has(babyLockByName, PersistentDataType.BYTE)) {
+                restoreBabyLock(ageable);
             }
-        });
+        }
+    }
+
+    public void scanLoadedMobs() {
+        for (org.bukkit.World world : plugin.getServer().getWorlds()) {
+            for (org.bukkit.Chunk chunk : world.getLoadedChunks()) {
+                for (Entity entity : chunk.getEntities()) if (entity instanceof LivingEntity mob) applyNameRules(mob);
+            }
+        }
+    }
+
+    public void restoreAll() {
+        for (org.bukkit.World world : plugin.getServer().getWorlds()) {
+            for (Entity entity : world.getEntities()) {
+                if (!(entity instanceof LivingEntity mob)) continue;
+                var pdc = mob.getPersistentDataContainer();
+                if (pdc.has(silencedByName, PersistentDataType.BYTE)) restoreSilence(mob);
+                if (mob instanceof org.bukkit.entity.Ageable ageable && pdc.has(babyLockByName, PersistentDataType.BYTE))
+                    restoreBabyLock(ageable);
+            }
+        }
+    }
+
+    private void restoreSilence(LivingEntity mob) {
+        var pdc = mob.getPersistentDataContainer();
+        mob.setSilent(pdc.getOrDefault(originalSilent, PersistentDataType.BYTE, (byte) 0) != 0);
+        mob.setCustomNameVisible(pdc.getOrDefault(originalNameVisible, PersistentDataType.BYTE, (byte) 1) != 0);
+        pdc.remove(silencedByName);
+        pdc.remove(originalSilent);
+        pdc.remove(originalNameVisible);
+        if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) {
+            wither.getBossBar().setVisible(pdc.getOrDefault(originalWitherBarVisible, PersistentDataType.BYTE, (byte) 1) != 0);
+            pdc.remove(originalWitherBarVisible);
+        }
+    }
+
+    private void restoreBabyLock(org.bukkit.entity.Ageable ageable) {
+        var pdc = ageable.getPersistentDataContainer();
+        ageable.setAgeLock(pdc.getOrDefault(originalBabyAgeLock, PersistentDataType.BYTE, (byte) 0) != 0);
+        pdc.remove(babyLockByName);
+        pdc.remove(originalBabyAgeLock);
     }
 
     private boolean isSilenceName(String name) {
