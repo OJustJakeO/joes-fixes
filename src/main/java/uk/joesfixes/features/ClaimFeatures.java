@@ -40,7 +40,9 @@ public final class ClaimFeatures implements Listener {
      */
     @SuppressWarnings("unchecked")
     private void registerGriefPreventionPermissionHook() {
-        if (Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return;
+        if (!plugin.getConfig().getBoolean("features.claim-integration", true)
+                || !plugin.getConfig().getBoolean("features.public-containers", true)
+                || Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return;
         try {
             Class<?> raw = Class.forName("me.ryanhamshire.GriefPrevention.events.ClaimPermissionCheckEvent");
             Class<? extends Event> eventClass = raw.asSubclass(Event.class);
@@ -134,7 +136,8 @@ public final class ClaimFeatures implements Listener {
     }
 
     private Object claimAt(org.bukkit.Location location) {
-        if (Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return null;
+        if (!plugin.getConfig().getBoolean("features.claim-integration", true)
+                || Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return null;
         try {
             Class<?> gpClass = Class.forName("me.ryanhamshire.GriefPrevention.GriefPrevention");
             Field instanceField = gpClass.getField("instance");
