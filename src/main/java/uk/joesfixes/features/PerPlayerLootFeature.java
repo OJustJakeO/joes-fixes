@@ -42,7 +42,7 @@ public final class PerPlayerLootFeature implements Listener {
         PlayerLootHolder holder = new PlayerLootHolder(block, player.getUniqueId());
         Inventory inventory = Bukkit.createInventory(holder, chest.getInventory().getSize(), Component.text(chest.getCustomName() == null ? "Loot Chest" : chest.getCustomName()));
         holder.setInventory(inventory);
-        byte[] saved = chest.getPersistentDataContainer().get(playerKey(player), PersistentDataType.BYTE_ARRAY);
+        byte[] saved = chest.getPersistentDataContainer().get(playerKey(player.getUniqueId()), PersistentDataType.BYTE_ARRAY);
         if (saved != null) load(saved, inventory);
         else generate(chest, player, inventory);
         player.openInventory(inventory);
@@ -84,8 +84,8 @@ public final class PerPlayerLootFeature implements Listener {
         }
     }
 
-    private NamespacedKey playerKey(Player player) {
-        return new NamespacedKey(plugin, "loot_" + player.getUniqueId().toString().replace("-", ""));
+    private NamespacedKey playerKey(UUID playerId) {
+        return new NamespacedKey(plugin, "loot_" + playerId.toString().replace("-", ""));
     }
 
     private static final class PlayerLootHolder implements InventoryHolder {
