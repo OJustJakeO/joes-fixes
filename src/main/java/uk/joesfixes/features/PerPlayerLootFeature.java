@@ -66,6 +66,7 @@ public final class PerPlayerLootFeature implements Listener {
             return; // New double chests use vanilla handling.
         }
         if (chest.getInventory().getSize() != 27 || chest.getLootTable() == null) return;
+        if (event.getPlayer().isSneaking()) return; // Preserve vanilla sneak-use and block placement.
         boolean featureEnabled = plugin.getConfig().getBoolean("features.per-player-loot", true)
                 && plugin.getConfig().getBoolean("features.natural-loot-refill", true);
         if (!featureEnabled && !hasPersonalLootData(block, chest)) return;
