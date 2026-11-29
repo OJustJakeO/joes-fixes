@@ -1,0 +1,73 @@
+package uk.joesfixes.features;
+
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Beacon;
+import org.bukkit.block.Block;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockPhysicsEvent;
+import org.bukkit.event.block.BlockRedstoneEvent;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class BeaconFeature implements Listener {
+    private final JavaPlugin plugin;
+    private final NamespacedKey controlledKey;
+    private final NamespacedKey savedPrimaryKey;
+    private final NamespacedKey savedSecondaryKey;
+
+    public BeaconFeature(JavaPlugin plugin) {
+        this.plugin = plugin;
+        controlledKey = new NamespacedKey(plugin, "beacon_redstone_controlled");
+        savedPrimaryKey = new NamespacedKey(plugin, "beacon_saved_primary");
+        savedSecondaryKey = new NamespacedKey(plugin, "beacon_saved_secondary");
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void redstoneTogglesBeacon(BlockRedstoneEvent event) {
+        Block block = event.getBlock();
+        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+            Block nearby = block.getRelative(x, y, z);
+            if (nearby.getType() != Material.BEACON || !(nearby.getState() instanceof Beacon beacon)) continue;
+            beacon.getPersistentDataContainer().set(controlledKey, PersistentDataType.BYTE, (byte) 1);
+            beacon.update(true, false);
+            plugin.getServer().getScheduler().runTask(plugin, () -> evaluate(nearby));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void blockAboveBeaconControlsBeam(BlockPhysicsEvent event) {
+        Block changed = event.getBlock();
+        Block beacon = changed.getType() == Material.BEACON ? changed : changed.getRelative(org.bukkit.block.BlockFace.DOWN);
+        if (beacon.getType() == Material.BEACON) plugin.getServer().getScheduler().runTask(plugin, () -> evaluate(beacon));
+    }
+
+    private void evaluate(Block block) {
+        if (block.getType() != Material.BEACON || !(block.getState() instanceof Beacon beacon)) return;
+        var pdc = beacon.getPersistentDataContainer();
+        boolean obstructed = block.getRelative(org.bukkit.block.BlockFace.UP).getType().isOccluding();
+        boolean powered = block.getBlockPower() > 0;
+        boolean controlled = pdc.has(controlledKey, PersistentDataType.BYTE);
+        boolean disable = obstructed || (controlled && !powered);
+        if (disable) {
+            if (beacon.getPrimaryEffect() != null) pdc.set(savedPrimaryKey, PersistentDataType.STRING, beacon.getPrimaryEffect().getName());
+            if (beacon.getSecondaryEffect() != null) pdc.set(savedSecondaryKey, PersistentDataType.STRING, beacon.getSecondaryEffect().getName());
+            beacon.setPrimaryEffect(null);
+            beacon.setSecondaryEffect(null);
+            beacon.update(true, false);
+        } else if (controlled && powered) {
+            String primary = pdc.get(savedPrimaryKey, PersistentDataType.STRING);
+            String secondary = pdc.get(savedSecondaryKey, PersistentDataType.STRING);
+            PotionEffectType primaryType = primary == null ? null : PotionEffectType.getByName(primary);
+            PotionEffectType secondaryType = secondary == null ? null : PotionEffectType.getByName(secondary);
+            if (primaryType != null || secondaryType != null) {
+                beacon.setPrimaryEffect(primaryType);
+                beacon.setSecondaryEffect(secondaryType);
+                beacon.update(true, false);
+            }
+        }
+    }
+}
