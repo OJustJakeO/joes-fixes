@@ -37,8 +37,8 @@ public final class MiscFeatures implements Listener {
         event.setCancelled(true);
         int mapAmount = map.getAmount() - 1;
         int paperAmount = paper.getAmount() - 1;
-        top.setItem(0, mapAmount <= 0 ? null : new ItemStack(Material.MAP, mapAmount));
-        top.setItem(1, paperAmount <= 0 ? null : new ItemStack(Material.PAPER, paperAmount));
+        top.setItem(0, mapAmount <= 0 ? null : withAmount(map, mapAmount));
+        top.setItem(1, paperAmount <= 0 ? null : withAmount(paper, paperAmount));
         var overflow = event.getWhoClicked().getInventory().addItem(new ItemStack(Material.MAP, 2));
         overflow.values().forEach(item -> event.getWhoClicked().getWorld().dropItemNaturally(event.getWhoClicked().getLocation(), item));
     }
@@ -67,6 +67,12 @@ public final class MiscFeatures implements Listener {
             }
             villager.setRecipes(recipes);
         });
+    }
+
+    private ItemStack withAmount(ItemStack source, int amount) {
+        ItemStack copy = source.clone();
+        copy.setAmount(amount);
+        return copy;
     }
 
     private boolean hasSwiftSneakBook(List<MerchantRecipe> recipes) {
