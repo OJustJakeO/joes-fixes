@@ -4,12 +4,14 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
+import uk.joesfixes.features.CoreFeatures;
 
 public final class JoesFixes extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        getLogger().info("Joe's Fix's enabled. Paper 26.3 target.");
+        getServer().getPluginManager().registerEvents(new CoreFeatures(this), this);
+        getLogger().info("Joe's Fix's enabled for Paper 26.3.");
     }
 
     @Override
