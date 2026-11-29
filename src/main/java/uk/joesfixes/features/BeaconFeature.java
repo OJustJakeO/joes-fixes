@@ -13,6 +13,8 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockRedstoneEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffectType;
+import java.util.HashSet;
+import java.util.Set;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class BeaconFeature implements Listener {
@@ -20,6 +22,7 @@ public final class BeaconFeature implements Listener {
     private final NamespacedKey controlledKey;
     private final NamespacedKey savedPrimaryKey;
     private final NamespacedKey savedSecondaryKey;
+    private final Set<String> pendingEvaluations = new HashSet<>();
 
     public BeaconFeature(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -36,7 +39,7 @@ public final class BeaconFeature implements Listener {
             if (nearby.getType() != Material.BEACON || !(nearby.getState() instanceof Beacon beacon)) continue;
             beacon.getPersistentDataContainer().set(controlledKey, PersistentDataType.BYTE, (byte) 1);
             beacon.update(true, false);
-            plugin.getServer().getScheduler().runTask(plugin, () -> evaluate(nearby));
+            scheduleEvaluate(nearby);
         }
     }
 
@@ -44,7 +47,7 @@ public final class BeaconFeature implements Listener {
     public void blockAboveBeaconControlsBeam(BlockPhysicsEvent event) {
         Block changed = event.getBlock();
         Block beacon = changed.getType() == Material.BEACON ? changed : changed.getRelative(org.bukkit.block.BlockFace.DOWN);
-        if (beacon.getType() == Material.BEACON) plugin.getServer().getScheduler().runTask(plugin, () -> evaluate(beacon));
+        if (beacon.getType() == Material.BEACON) scheduleEvaluate(beacon);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -59,6 +62,15 @@ public final class BeaconFeature implements Listener {
         Block broken = event.getBlock();
         Block beacon = broken.getType() == Material.BEACON ? broken : broken.getRelative(org.bukkit.block.BlockFace.DOWN);
         if (beacon.getType() == Material.BEACON) plugin.getServer().getScheduler().runTask(plugin, () -> evaluate(beacon));
+    }
+
+    private void scheduleEvaluate(Block block) {
+        String key = block.getWorld().getUID() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ();
+        if (!pendingEvaluations.add(key)) return;
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            pendingEvaluations.remove(key);
+            evaluate(block);
+        });
     }
 
     private void evaluate(Block block) {
