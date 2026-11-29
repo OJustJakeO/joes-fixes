@@ -6,16 +6,14 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Barrel;
 import org.bukkit.block.Block;
-import org.bukkit.block.Container;
-import org.bukkit.block.Furnace;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.block.Action;
 import org.bukkit.inventory.CookingRecipe;
 import org.bukkit.inventory.FurnaceInventory;
 import org.bukkit.inventory.Inventory;
@@ -43,8 +41,7 @@ public final class ContainerFeatures implements Listener {
         if (!plugin.getConfig().getBoolean("features.enlarged-barrels", true)) return;
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Block block = event.getClickedBlock();
-        if (block == null || block.getType() != Material.BARREL) return;
-        if (!(block.getState() instanceof Barrel barrel)) return;
+        if (block == null || block.getType() != Material.BARREL || !(block.getState() instanceof Barrel barrel)) return;
         event.setCancelled(true);
         LargeBarrelHolder holder = new LargeBarrelHolder(block);
         Inventory inventory = Bukkit.createInventory(holder, 54, Component.text(barrel.getCustomName() == null ? "Large Barrel" : barrel.getCustomName()));
@@ -63,6 +60,7 @@ public final class ContainerFeatures implements Listener {
                 out.writeObject(event.getInventory().getContents());
             }
             barrel.getPersistentDataContainer().set(barrelContentsKey, PersistentDataType.BYTE_ARRAY, bytes.toByteArray());
+            barrel.getInventory().clear();
             barrel.update(true, false);
         } catch (IOException ex) {
             plugin.getLogger().severe("Could not save 54-slot barrel inventory: " + ex.getMessage());
@@ -71,19 +69,28 @@ public final class ContainerFeatures implements Listener {
 
     private void loadBarrel(Barrel barrel, Inventory inventory) {
         byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
-        if (bytes == null) return;
-        try (org.bukkit.util.io.BukkitObjectInputStream in = new org.bukkit.util.io.BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
-            Object data = in.readObject();
-            if (data instanceof ItemStack[] contents) inventory.setContents(contents);
-        } catch (IOException | ClassNotFoundException ex) {
-            plugin.getLogger().warning("Could not load 54-slot barrel inventory: " + ex.getMessage());
+        if (bytes != null) {
+            try (org.bukkit.util.io.BukkitObjectInputStream in = new org.bukkit.util.io.BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
+                Object data = in.readObject();
+                if (data instanceof ItemStack[] contents && contents.length == inventory.getSize()) inventory.setContents(contents);
+            } catch (IOException | ClassNotFoundException ex) {
+                plugin.getLogger().warning("Could not load 54-slot barrel inventory: " + ex.getMessage());
+            }
+        } else {
+            ItemStack[] original = barrel.getInventory().getContents();
+            ItemStack[] expanded = new ItemStack[54];
+            System.arraycopy(original, 0, expanded, 0, Math.min(original.length, 27));
+            inventory.setContents(expanded);
         }
+        var overflow = inventory.addItem(barrel.getInventory().getContents());
+        overflow.values().forEach(item -> barrel.getWorld().dropItemNaturally(barrel.getLocation(), item));
+        barrel.getInventory().clear();
+        barrel.update(true, false);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void furnaceItemFilterClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory() instanceof FurnaceInventory furnace)) return;
-        scheduleFurnaceFilter(furnace);
+        if (event.getView().getTopInventory() instanceof FurnaceInventory furnace) scheduleFurnaceFilter(furnace);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
