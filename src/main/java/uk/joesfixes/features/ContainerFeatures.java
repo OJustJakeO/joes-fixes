@@ -68,13 +68,11 @@ public final class ContainerFeatures implements Listener {
                     Component.text(barrel.getCustomName() == null ? "Large Barrel" : barrel.getCustomName()));
             holder.setInventory(inventory);
             byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
-            if (isExternalMarker(bytes)) {
-                try { bytes = readBarrelFile(block); }
-                catch (IOException ex) {
-                    plugin.getLogger().severe("Could not read external large barrel data at " + block.getLocation() + ": " + ex.getMessage());
-                    event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel's external save could not be read; its contents were preserved.");
-                    return;
-                }
+            try { bytes = loadBarrelData(block, bytes); }
+            catch (IOException ex) {
+                plugin.getLogger().severe("Could not read external large barrel data at " + block.getLocation() + ": " + ex.getMessage());
+                event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel's external save could not be read; its contents were preserved.");
+                return;
             }
             if (bytes != null) {
                 if (!deserialize(bytes, inventory)) {
@@ -129,13 +127,11 @@ public final class ContainerFeatures implements Listener {
         }
         if (event.getBlock().getState() instanceof Barrel barrel) {
             byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
-            if (isExternalMarker(bytes)) {
-                try { bytes = readBarrelFile(event.getBlock()); }
-                catch (IOException ex) {
-                    event.setCancelled(true);
-                    event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel's external save is unreadable; breaking it is blocked.");
-                    return;
-                }
+            try { bytes = loadBarrelData(event.getBlock(), bytes); }
+            catch (IOException ex) {
+                event.setCancelled(true);
+                event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel's external save is unreadable; breaking it is blocked.");
+                return;
             }
             if (bytes != null) {
                 Inventory decoded = Bukkit.createInventory(null, 54);
@@ -153,10 +149,8 @@ public final class ContainerFeatures implements Listener {
         String key = key(event.getBlock());
         LargeBarrelHolder holder = openBarrels.get(key);
         byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
-        if (isExternalMarker(bytes)) {
-            try { bytes = readBarrelFile(event.getBlock()); }
-            catch (IOException ex) { return; }
-        }
+        try { bytes = loadBarrelData(event.getBlock(), bytes); }
+        catch (IOException ex) { return; }
         if (holder == null && bytes == null) return;
 
         Inventory contents = Bukkit.createInventory(null, 54);
@@ -214,7 +208,9 @@ public final class ContainerFeatures implements Listener {
                 return false;
             }
             boolean external = serialized.length > MAX_INLINE_BARREL_BYTES;
-            if (external) writeBarrelFile(holder.getBlock(), serialized);
+            boolean hadExternal = barrelFile(holder.getBlock()).exists()
+                    || isExternalMarker(barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY));
+            if (external || hadExternal) writeBarrelFile(holder.getBlock(), serialized);
             barrel.getPersistentDataContainer().set(barrelContentsKey, PersistentDataType.BYTE_ARRAY, external ? EXTERNAL_MARKER : serialized);
             barrel.getInventory().clear();
             boolean updated = barrel.update(true, false);
@@ -231,6 +227,12 @@ public final class ContainerFeatures implements Listener {
     private File barrelFile(Block block) {
         return new File(new File(plugin.getDataFolder(), "large-barrels"), block.getWorld().getUID() + File.separator
                 + block.getX() + "_" + block.getY() + "_" + block.getZ() + ".dat");
+    }
+
+    private byte[] loadBarrelData(Block block, byte[] stored) throws IOException {
+        if (barrelFile(block).exists()) return readBarrelFile(block);
+        if (isExternalMarker(stored)) throw new IOException("external marker exists but data file is missing");
+        return stored;
     }
 
     private byte[] readBarrelFile(Block block) throws IOException {
