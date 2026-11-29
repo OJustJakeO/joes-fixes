@@ -9,7 +9,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.block.Action;
 import org.bukkit.inventory.Inventory;
@@ -24,12 +27,19 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
 public final class PerPlayerLootFeature implements Listener {
     private final JavaPlugin plugin;
-    public PerPlayerLootFeature(JavaPlugin plugin) { this.plugin = plugin; }
+    private final Map<String, PlayerLootHolder> active = new HashMap<>();
+
+    public PerPlayerLootFeature(JavaPlugin plugin) {
+        this.plugin = plugin;
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::autosave, 100L, 100L);
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void openPlayerLootChest(PlayerInteractEvent event) {
@@ -39,28 +49,83 @@ public final class PerPlayerLootFeature implements Listener {
         if (block == null || !(block.getState() instanceof Chest chest) || chest.getLootTable() == null) return;
         event.setCancelled(true);
         Player player = event.getPlayer();
-        PlayerLootHolder holder = new PlayerLootHolder(block, player.getUniqueId());
-        Inventory inventory = Bukkit.createInventory(holder, chest.getInventory().getSize(), Component.text(chest.getCustomName() == null ? "Loot Chest" : chest.getCustomName()));
-        holder.setInventory(inventory);
-        byte[] saved = chest.getPersistentDataContainer().get(playerKey(player.getUniqueId()), PersistentDataType.BYTE_ARRAY);
-        if (saved != null) load(saved, inventory);
-        else generate(chest, player, inventory);
-        player.openInventory(inventory);
+        String activeKey = activeKey(block, player.getUniqueId());
+        PlayerLootHolder holder = active.get(activeKey);
+        if (holder == null) {
+            holder = new PlayerLootHolder(block, player.getUniqueId());
+            Inventory inventory = Bukkit.createInventory(holder, chest.getInventory().getSize(),
+                    Component.text(chest.getCustomName() == null ? "Loot Chest" : chest.getCustomName()));
+            holder.setInventory(inventory);
+            byte[] saved = chest.getPersistentDataContainer().get(playerKey(player.getUniqueId()), PersistentDataType.BYTE_ARRAY);
+            if (saved != null) {
+                if (!load(saved, inventory)) {
+                    plugin.getLogger().severe("Per-player loot data could not be decoded at " + block.getLocation() + " for " + player.getUniqueId());
+                    player.sendMessage(org.bukkit.ChatColor.RED + "This chest's saved loot could not be read. Its data has been preserved; contact an administrator.");
+                    return;
+                }
+            } else {
+                generate(chest, player, inventory);
+            }
+            if (!save(holder)) {
+                player.sendMessage(org.bukkit.ChatColor.RED + "This chest's loot could not be safely saved. Please try again.");
+                return;
+            }
+            active.put(activeKey, holder);
+        }
+        player.openInventory(holder.getInventory());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void savePlayerLoot(InventoryCloseEvent event) {
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventBreakingChestWithOpenPersonalLoot(BlockBreakEvent event) {
+        if (!(event.getBlock().getState() instanceof Chest chest) || chest.getLootTable() == null) return;
+        String prefix = event.getBlock().getWorld().getUID() + ":" + event.getBlock().getX() + ":" + event.getBlock().getY() + ":" + event.getBlock().getZ() + ":";
+        for (Map.Entry<String, PlayerLootHolder> entry : active.entrySet()) {
+            if (!entry.getKey().startsWith(prefix)) continue;
+            if (!entry.getValue().getInventory().getViewers().isEmpty()) {
+                event.setCancelled(true);
+                event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "Close the personal loot chest before breaking it.");
+                return;
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void savePlayerLootOnClose(InventoryCloseEvent event) {
         if (!(event.getInventory().getHolder() instanceof PlayerLootHolder holder)) return;
-        if (!(holder.block().getState() instanceof Chest chest)) return;
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            save(holder);
+            if (holder.getInventory().getViewers().isEmpty()) active.remove(activeKey(holder.block(), holder.playerId()), holder);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void saveAfterClick(InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof PlayerLootHolder holder)
+            plugin.getServer().getScheduler().runTask(plugin, () -> save(holder));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void saveAfterDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof PlayerLootHolder holder)
+            plugin.getServer().getScheduler().runTask(plugin, () -> save(holder));
+    }
+
+    private void autosave() {
+        for (PlayerLootHolder holder : active.values()) save(holder);
+    }
+
+    private boolean save(PlayerLootHolder holder) {
+        if (!(holder.block().getState() instanceof Chest chest)) return false;
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (org.bukkit.util.io.BukkitObjectOutputStream out = new org.bukkit.util.io.BukkitObjectOutputStream(bytes)) {
-                out.writeObject(event.getInventory().getContents());
+                out.writeObject(holder.getInventory().getContents());
             }
             chest.getPersistentDataContainer().set(playerKey(holder.playerId()), PersistentDataType.BYTE_ARRAY, bytes.toByteArray());
-            chest.update(true, false);
+            return chest.update(true, false);
         } catch (IOException ex) {
-            plugin.getLogger().severe("Could not save per-player chest contents: " + ex.getMessage());
+            plugin.getLogger().severe("Could not save per-player chest contents at " + holder.block().getLocation() + ": " + ex.getMessage());
+            return false;
         }
     }
 
@@ -72,20 +137,30 @@ public final class PerPlayerLootFeature implements Listener {
         LootContext context = new LootContext.Builder(chest.getLocation()).killer(player).build();
         Collection<ItemStack> loot = table.populateLoot(new Random(seed), context);
         var overflow = inventory.addItem(loot.toArray(new ItemStack[0]));
-        overflow.values().forEach(item -> chest.getWorld().dropItemNaturally(chest.getLocation(), item));
+        overflow.values().forEach(item -> {
+            var leftover = player.getInventory().addItem(item);
+            leftover.values().forEach(stack -> player.getWorld().dropItemNaturally(player.getLocation(), stack));
+        });
     }
 
-    private void load(byte[] bytes, Inventory inventory) {
+    private boolean load(byte[] bytes, Inventory inventory) {
         try (org.bukkit.util.io.BukkitObjectInputStream in = new org.bukkit.util.io.BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
             Object data = in.readObject();
-            if (data instanceof ItemStack[] contents && contents.length == inventory.getSize()) inventory.setContents(contents);
-        } catch (IOException | ClassNotFoundException ex) {
+            if (!(data instanceof ItemStack[] contents) || contents.length != inventory.getSize()) return false;
+            inventory.setContents(contents);
+            return true;
+        } catch (IOException | ClassNotFoundException | RuntimeException ex) {
             plugin.getLogger().warning("Could not load per-player chest contents: " + ex.getMessage());
+            return false;
         }
     }
 
     private NamespacedKey playerKey(UUID playerId) {
         return new NamespacedKey(plugin, "loot_" + playerId.toString().replace("-", ""));
+    }
+
+    private String activeKey(Block block, UUID playerId) {
+        return block.getWorld().getUID() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ() + ":" + playerId;
     }
 
     private static final class PlayerLootHolder implements InventoryHolder {
