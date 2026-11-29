@@ -35,11 +35,14 @@ public final class JoesFixes extends JavaPlugin {
     private ContainerFeatures containerFeatures;
     private PerPlayerLootFeature perPlayerLootFeature;
     private VillagerAIRestriction villagerAIRestriction;
+    private CoreFeatures coreFeatures;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        getServer().getPluginManager().registerEvents(new CoreFeatures(this), this);
+        coreFeatures = new CoreFeatures(this);
+        getServer().getPluginManager().registerEvents(coreFeatures, this);
+        coreFeatures.scanLoadedMobs();
         getServer().getPluginManager().registerEvents(new CompostFeature(this), this);
         getServer().getPluginManager().registerEvents(new ClaimFeatures(this), this);
         getServer().getPluginManager().registerEvents(new WorldFeatures(this), this);
@@ -77,6 +80,7 @@ public final class JoesFixes extends JavaPlugin {
         if (containerFeatures != null) containerFeatures.saveAll();
         if (perPlayerLootFeature != null) perPlayerLootFeature.saveAll();
         if (villagerAIRestriction != null) villagerAIRestriction.restoreAll();
+        if (coreFeatures != null) coreFeatures.restoreAll();
         RecipeFeatures.unregister(this);
     }
 
