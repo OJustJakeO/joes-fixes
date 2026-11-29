@@ -59,6 +59,7 @@ public final class ContainerFeatures implements Listener {
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Block block = event.getClickedBlock();
         if (block == null || block.getType() != Material.BARREL || !(block.getState() instanceof Barrel barrel)) return;
+        if (event.getPlayer().isSneaking()) return; // Preserve vanilla sneak-use and block placement.
         event.setCancelled(true);
 
         String key = key(block);
