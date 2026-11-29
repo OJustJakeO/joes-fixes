@@ -24,12 +24,22 @@ public final class CoreFeatures implements Listener {
     private final NamespacedKey invisibleFrame;
     private final NamespacedKey lockedFrameRotation;
     private final NamespacedKey silencedByName;
+    private final NamespacedKey originalSilent;
+    private final NamespacedKey originalNameVisible;
+    private final NamespacedKey originalWitherBarVisible;
+    private final NamespacedKey babyLockByName;
+    private final NamespacedKey originalBabyAgeLock;
 
     public CoreFeatures(JavaPlugin plugin) {
         this.plugin = plugin;
         invisibleFrame = new NamespacedKey(plugin, "frame_invisible");
         lockedFrameRotation = new NamespacedKey(plugin, "frame_rotation_locked");
         silencedByName = new NamespacedKey(plugin, "silenced_by_name");
+        originalSilent = new NamespacedKey(plugin, "silenced_original_silent");
+        originalNameVisible = new NamespacedKey(plugin, "silenced_original_name_visible");
+        originalWitherBarVisible = new NamespacedKey(plugin, "silenced_original_wither_bar_visible");
+        babyLockByName = new NamespacedKey(plugin, "baby_lock_by_name");
+        originalBabyAgeLock = new NamespacedKey(plugin, "baby_original_age_lock");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -98,18 +108,40 @@ public final class CoreFeatures implements Listener {
             String name = mob.getCustomName().trim().toLowerCase(java.util.Locale.ROOT);
             var pdc = mob.getPersistentDataContainer();
             if (plugin.getConfig().getBoolean("features.named-mob-silencing", true) && isSilenceName(name)) {
+                if (!pdc.has(silencedByName, PersistentDataType.BYTE)) {
+                    pdc.set(originalSilent, PersistentDataType.BYTE, mob.isSilent() ? (byte) 1 : (byte) 0);
+                    pdc.set(originalNameVisible, PersistentDataType.BYTE, mob.isCustomNameVisible() ? (byte) 1 : (byte) 0);
+                    if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null)
+                        pdc.set(originalWitherBarVisible, PersistentDataType.BYTE, wither.getBossBar().isVisible() ? (byte) 1 : (byte) 0);
+                    pdc.set(silencedByName, PersistentDataType.BYTE, (byte) 1);
+                }
                 mob.setSilent(true);
-                pdc.set(silencedByName, PersistentDataType.BYTE, (byte) 1);
                 mob.setCustomNameVisible(false);
                 if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) wither.getBossBar().setVisible(false);
             } else if (pdc.has(silencedByName, PersistentDataType.BYTE)) {
-                mob.setSilent(false);
-                mob.setCustomNameVisible(true);
+                mob.setSilent(pdc.getOrDefault(originalSilent, PersistentDataType.BYTE, (byte) 0) != 0);
+                mob.setCustomNameVisible(pdc.getOrDefault(originalNameVisible, PersistentDataType.BYTE, (byte) 1) != 0);
                 pdc.remove(silencedByName);
-                if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) wither.getBossBar().setVisible(true);
+                pdc.remove(originalSilent);
+                pdc.remove(originalNameVisible);
+                if (mob instanceof org.bukkit.entity.Wither wither && wither.getBossBar() != null) {
+                    wither.getBossBar().setVisible(pdc.getOrDefault(originalWitherBarVisible, PersistentDataType.BYTE, (byte) 1) != 0);
+                    pdc.remove(originalWitherBarVisible);
+                }
             }
-            if (plugin.getConfig().getBoolean("features.named-mob-baby-lock", true) && name.equals("baby") && mob instanceof org.bukkit.entity.Ageable ageable) {
-                ageable.setBaby(); ageable.setAgeLock(true);
+            if (mob instanceof org.bukkit.entity.Ageable ageable) {
+                if (plugin.getConfig().getBoolean("features.named-mob-baby-lock", true) && name.equals("baby")) {
+                    if (!pdc.has(babyLockByName, PersistentDataType.BYTE)) {
+                        pdc.set(originalBabyAgeLock, PersistentDataType.BYTE, ageable.getAgeLock() ? (byte) 1 : (byte) 0);
+                        pdc.set(babyLockByName, PersistentDataType.BYTE, (byte) 1);
+                    }
+                    ageable.setBaby();
+                    ageable.setAgeLock(true);
+                } else if (pdc.has(babyLockByName, PersistentDataType.BYTE)) {
+                    ageable.setAgeLock(pdc.getOrDefault(originalBabyAgeLock, PersistentDataType.BYTE, (byte) 0) != 0);
+                    pdc.remove(babyLockByName);
+                    pdc.remove(originalBabyAgeLock);
+                }
             }
         });
     }
