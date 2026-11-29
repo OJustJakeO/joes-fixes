@@ -13,7 +13,8 @@ public final class ClaimProtection {
     private ClaimProtection() {}
 
     public static boolean canPlayerBuild(JavaPlugin plugin, Player player, Location location, Material material) {
-        if (Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return true;
+        if (!plugin.getConfig().getBoolean("features.claim-integration", true)
+                || Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return true;
         try {
             Object claim = claimAt(plugin, location);
             if (claim == null) return true;
@@ -26,7 +27,8 @@ public final class ClaimProtection {
     }
 
     public static boolean isClaimed(JavaPlugin plugin, Location location) {
-        if (Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return false;
+        if (!plugin.getConfig().getBoolean("features.claim-integration", true)
+                || Bukkit.getPluginManager().getPlugin("GriefPrevention") == null) return false;
         try {
             return claimAt(plugin, location) != null;
         } catch (RuntimeException ex) {
