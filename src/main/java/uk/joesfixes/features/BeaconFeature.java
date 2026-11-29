@@ -54,7 +54,7 @@ public final class BeaconFeature implements Listener {
     public void beaconBlockPlaced(BlockPlaceEvent event) {
         Block placed = event.getBlockPlaced();
         Block beacon = placed.getType() == Material.BEACON ? placed : placed.getRelative(org.bukkit.block.BlockFace.DOWN);
-        if (beacon.getType() == Material.BEACON) plugin.getServer().getScheduler().runTask(plugin, () -> evaluate(beacon));
+        if (beacon.getType() == Material.BEACON) scheduleEvaluate(beacon);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
