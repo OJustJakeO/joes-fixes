@@ -1,0 +1,32 @@
+# Joe's Fix's configuration
+features:
+  glow-berries-glowing: true
+  named-mob-silencing: true
+  named-mob-baby-lock: true
+  named-mob-claim-protection: true
+  halloween-bats-only: true
+  natural-loot-refill: true
+  per-player-loot: true
+  dragon-monthly-egg: true
+  dragon-drops: true
+  public-containers: true
+  enlarged-barrels: true
+  furnace-item-filter: true
+  claim-integration: true
+
+limits:
+  iron-golems:
+    amount: 10
+    radius: 112
+    window-seconds: 60
+  pet-unclaim-days: 60
+
+dragon:
+  drops:
+    elytra: 30
+    dragon-head: 30
+    dragon-breath: 40
+  extra-egg-chance: 0.1
+
+messages:
+  prefix: '&8[&6Joe''s Fix''s&8] &r'
