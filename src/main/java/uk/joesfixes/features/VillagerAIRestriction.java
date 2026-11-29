@@ -63,6 +63,17 @@ public final class VillagerAIRestriction implements Listener {
         }
     }
 
+    public void restoreAll() {
+        for (org.bukkit.World world : plugin.getServer().getWorlds()) {
+            for (Entity entity : world.getEntities()) {
+                if (!(entity instanceof Villager villager)) continue;
+                if (!villager.getPersistentDataContainer().has(disabledKey, PersistentDataType.BYTE)) continue;
+                villager.setAI(true);
+                villager.getPersistentDataContainer().remove(disabledKey);
+            }
+        }
+    }
+
     private boolean isOneBlockCell(Block block) {
         if (!block.getType().isAir() && block.getType().isSolid()) return false;
         for (org.bukkit.block.BlockFace face : new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.WEST}) {
