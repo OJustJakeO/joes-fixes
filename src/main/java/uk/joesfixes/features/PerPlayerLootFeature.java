@@ -2,6 +2,7 @@ package uk.joesfixes.features;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
@@ -28,7 +29,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Collection;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +43,7 @@ import java.util.Random;
 import java.util.UUID;
 
 public final class PerPlayerLootFeature implements Listener {
+    private static final int MAX_READ_BYTES = 16 * 1024 * 1024;
     private final JavaPlugin plugin;
     private final Map<String, PlayerLootHolder> active = new HashMap<>();
 
@@ -53,7 +59,7 @@ public final class PerPlayerLootFeature implements Listener {
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Block block = event.getClickedBlock();
         if (block == null || !(block.getState() instanceof Chest chest) || chest.getLootTable() == null) return;
-        if (chest.getInventory().getSize() != 27) return; // Keep double chests on vanilla handling; one PDC cannot safely represent both halves.
+        if (chest.getInventory().getSize() != 27) return; // Double chests stay vanilla; avoid one-sided persistence.
         event.setCancelled(true);
         Player player = event.getPlayer();
         String activeKey = activeKey(block, player.getUniqueId());
@@ -61,18 +67,26 @@ public final class PerPlayerLootFeature implements Listener {
         List<ItemStack> overflowItems = new ArrayList<>();
         if (holder == null) {
             holder = new PlayerLootHolder(block, player.getUniqueId());
-            Inventory inventory = Bukkit.createInventory(holder, chest.getInventory().getSize(),
+            Inventory inventory = Bukkit.createInventory(holder, 27,
                     Component.text(chest.getCustomName() == null ? "Loot Chest" : chest.getCustomName()));
             holder.setInventory(inventory);
-            byte[] saved = chest.getPersistentDataContainer().get(playerKey(player.getUniqueId()), PersistentDataType.BYTE_ARRAY);
-            if (saved != null) {
-                if (!load(saved, inventory)) {
-                    plugin.getLogger().severe("Per-player loot data could not be decoded at " + block.getLocation() + " for " + player.getUniqueId());
-                    player.sendMessage(org.bukkit.ChatColor.RED + "This chest's saved loot could not be read. Its data has been preserved; contact an administrator.");
-                    return;
-                }
+
+            File dataFile = lootFile(block, player.getUniqueId());
+            byte[] legacyPdc = chest.getPersistentDataContainer().get(playerKey(player.getUniqueId()), PersistentDataType.BYTE_ARRAY);
+            boolean savedExists = dataFile.exists() || legacyPdc != null;
+            boolean loaded;
+            if (dataFile.exists()) {
+                loaded = loadFile(dataFile, inventory);
+            } else if (legacyPdc != null) {
+                loaded = load(legacyPdc, inventory);
             } else {
                 overflowItems = generate(chest, player, inventory);
+                loaded = true;
+            }
+            if (!loaded) {
+                plugin.getLogger().severe("Personal loot data could not be decoded at " + block.getLocation() + " for " + player.getUniqueId());
+                player.sendMessage(org.bukkit.ChatColor.RED + "This chest's saved loot could not be read. Its data has been preserved; contact an administrator.");
+                return;
             }
             if (!save(holder)) {
                 player.sendMessage(org.bukkit.ChatColor.RED + "This chest's loot could not be safely saved. Please try again.");
@@ -101,7 +115,7 @@ public final class PerPlayerLootFeature implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void preventBreakingChestWithOpenPersonalLoot(BlockBreakEvent event) {
-        if (!(event.getBlock().getState() instanceof Chest chest) || chest.getLootTable() == null) return;
+        if (!(event.getBlock().getState() instanceof Chest chest) || chest.getLootTable() == null || chest.getInventory().getSize() != 27) return;
         String prefix = event.getBlock().getWorld().getUID() + ":" + event.getBlock().getX() + ":" + event.getBlock().getY() + ":" + event.getBlock().getZ() + ":";
         for (Map.Entry<String, PlayerLootHolder> entry : active.entrySet()) {
             if (!entry.getKey().startsWith(prefix)) continue;
@@ -129,10 +143,19 @@ public final class PerPlayerLootFeature implements Listener {
     }
 
     private boolean isPersonalLootChest(Block block) {
-        if (!(block.getState() instanceof Chest chest) || chest.getLootTable() == null) return false;
+        if (!(block.getState() instanceof Chest chest) || chest.getLootTable() == null || chest.getInventory().getSize() != 27) return false;
         String prefix = block.getWorld().getUID() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ() + ":";
-        if (active.keySet().stream().anyMatch(key -> key.startsWith(prefix))) return true;
+        if (active.keySet().stream().anyMatch(key -> key.startsWith(prefix)) || lootDirectory(block).exists()) return true;
         return chest.getPersistentDataContainer().getKeys().stream().anyMatch(key -> key.getNamespace().equals(plugin.getName().toLowerCase(java.util.Locale.ROOT)) && key.getKey().startsWith("loot_"));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void cleanupPersonalLootOnBreak(BlockBreakEvent event) {
+        if (!(event.getBlock().getState() instanceof Chest chest) || chest.getLootTable() == null || chest.getInventory().getSize() != 27) return;
+        File directory = lootDirectory(event.getBlock());
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (event.getBlock().getType() != Material.CHEST) deleteLootDirectory(directory);
+        });
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -164,17 +187,57 @@ public final class PerPlayerLootFeature implements Listener {
 
     private boolean save(PlayerLootHolder holder) {
         if (!(holder.block().getState() instanceof Chest chest)) return false;
+        byte[] bytes;
         try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            try (org.bukkit.util.io.BukkitObjectOutputStream out = new org.bukkit.util.io.BukkitObjectOutputStream(bytes)) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            try (org.bukkit.util.io.BukkitObjectOutputStream out = new org.bukkit.util.io.BukkitObjectOutputStream(buffer)) {
                 out.writeObject(holder.getInventory().getContents());
             }
-            chest.getPersistentDataContainer().set(playerKey(holder.playerId()), PersistentDataType.BYTE_ARRAY, bytes.toByteArray());
-            return chest.update(true, false);
+            bytes = buffer.toByteArray();
         } catch (IOException ex) {
-            plugin.getLogger().severe("Could not save per-player chest contents at " + holder.block().getLocation() + ": " + ex.getMessage());
+            plugin.getLogger().severe("Could not serialize personal loot at " + holder.block().getLocation() + ": " + ex.getMessage());
             return false;
         }
+
+        File file = lootFile(holder.block(), holder.playerId());
+        try {
+            writeAtomic(file, bytes);
+            // Remove the old chunk-PDC entry only after the external save succeeds.
+            chest.getPersistentDataContainer().remove(playerKey(holder.playerId()));
+            chest.update(true, false);
+            return true;
+        } catch (IOException ex) {
+            plugin.getLogger().severe("Could not write personal loot file at " + holder.block().getLocation() + ": " + ex.getMessage());
+            if (bytes.length > 1024 * 1024) return false; // Do not put very large item data back into chunk NBT.
+            chest.getPersistentDataContainer().set(playerKey(holder.playerId()), PersistentDataType.BYTE_ARRAY, bytes);
+            return chest.update(true, false);
+        }
+    }
+
+    private void writeAtomic(File file, byte[] bytes) throws IOException {
+        File parent = file.getParentFile();
+        if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory()) throw new IOException("Could not create " + parent);
+        File temp = new File(parent, file.getName() + ".tmp");
+        try {
+            Files.write(temp.toPath(), bytes);
+            try {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp.toPath());
+        }
+    }
+
+    private void deleteLootDirectory(File directory) {
+        if (!directory.exists()) return;
+        File[] files = directory.listFiles();
+        if (files != null) for (File file : files) {
+            if (file.isDirectory()) deleteLootDirectory(file);
+            else if (!file.delete()) plugin.getLogger().warning("Could not remove personal loot file " + file);
+        }
+        if (!directory.delete()) plugin.getLogger().warning("Could not remove personal loot directory " + directory);
     }
 
     private List<ItemStack> generate(Chest chest, Player player, Inventory inventory) {
@@ -188,7 +251,19 @@ public final class PerPlayerLootFeature implements Listener {
         return new ArrayList<>(overflow.values());
     }
 
+    private boolean loadFile(File file, Inventory inventory) {
+        try {
+            long length = file.length();
+            if (length < 1 || length > MAX_READ_BYTES) return false;
+            return load(Files.readAllBytes(file.toPath()), inventory);
+        } catch (IOException ex) {
+            plugin.getLogger().warning("Could not read personal loot file " + file + ": " + ex.getMessage());
+            return false;
+        }
+    }
+
     private boolean load(byte[] bytes, Inventory inventory) {
+        if (bytes.length > MAX_READ_BYTES) return false;
         try (org.bukkit.util.io.BukkitObjectInputStream in = new org.bukkit.util.io.BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
             Object data = in.readObject();
             if (!(data instanceof ItemStack[] contents) || contents.length != inventory.getSize()) return false;
@@ -198,6 +273,15 @@ public final class PerPlayerLootFeature implements Listener {
             plugin.getLogger().warning("Could not load per-player chest contents: " + ex.getMessage());
             return false;
         }
+    }
+
+    private File lootDirectory(Block block) {
+        return new File(new File(plugin.getDataFolder(), "personal-loot"), block.getWorld().getUID().toString()
+                + File.separator + block.getX() + "_" + block.getY() + "_" + block.getZ());
+    }
+
+    private File lootFile(Block block, UUID playerId) {
+        return new File(lootDirectory(block), playerId.toString() + ".dat");
     }
 
     private NamespacedKey playerKey(UUID playerId) {
