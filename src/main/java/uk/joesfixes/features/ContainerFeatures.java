@@ -208,9 +208,8 @@ public final class ContainerFeatures implements Listener {
                 return false;
             }
             boolean external = serialized.length > MAX_INLINE_BARREL_BYTES;
-            boolean hadExternal = barrelFile(holder.getBlock()).exists()
-                    || isExternalMarker(barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY));
-            if (external || hadExternal) writeBarrelFile(holder.getBlock(), serialized);
+            // Stage every save atomically outside chunk NBT first; this also survives a failed block-state update.
+            writeBarrelFile(holder.getBlock(), serialized);
             barrel.getPersistentDataContainer().set(barrelContentsKey, PersistentDataType.BYTE_ARRAY, external ? EXTERNAL_MARKER : serialized);
             barrel.getInventory().clear();
             boolean updated = barrel.update(true, false);
