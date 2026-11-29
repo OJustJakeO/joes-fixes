@@ -67,7 +67,7 @@ public final class ServerRestrictions implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void disableGrowthNearAfk(BlockGrowEvent event) {
-        if (nearAfk(event.getBlock().getLocation(), 16)) event.setCancelled(true);
+        if (nearAfk(event.getBlock().getLocation(), afkRadius())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -94,6 +94,8 @@ public final class ServerRestrictions implements Listener {
     public void disableEntityBlockChangesNearAfk(EntityChangeBlockEvent event) {
         if (nearAfk(event.getBlock().getLocation(), 16)) event.setCancelled(true);
     }
+
+    private double afkRadius() { return Math.max(1.0, plugin.getConfig().getDouble("limits.afk-processing-radius", 16.0)); }
 
     private boolean nearAfk(Location location, double radius) {
         double distance = radius * radius;
