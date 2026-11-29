@@ -54,12 +54,13 @@ public final class PerPlayerLootFeature implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void openPlayerLootChest(PlayerInteractEvent event) {
-        if (!plugin.getConfig().getBoolean("features.per-player-loot", true)
-                || !plugin.getConfig().getBoolean("features.natural-loot-refill", true)) return;
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         Block block = event.getClickedBlock();
         if (block == null || !(block.getState() instanceof Chest chest) || chest.getLootTable() == null) return;
         if (chest.getInventory().getSize() != 27) return; // Double chests stay vanilla; avoid one-sided persistence.
+        boolean featureEnabled = plugin.getConfig().getBoolean("features.per-player-loot", true)
+                && plugin.getConfig().getBoolean("features.natural-loot-refill", true);
+        if (!featureEnabled && !hasPersonalLootData(block, chest)) return;
         event.setCancelled(true);
         Player player = event.getPlayer();
         String activeKey = activeKey(block, player.getUniqueId());
@@ -103,14 +104,20 @@ public final class PerPlayerLootFeature implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void preventHopperAccessToPersonalLoot(InventoryMoveItemEvent event) {
-        if (!plugin.getConfig().getBoolean("features.per-player-loot", true)
-                || !plugin.getConfig().getBoolean("features.natural-loot-refill", true)) return;
         if (isPersonalLootInventory(event.getSource()) || isPersonalLootInventory(event.getDestination())) event.setCancelled(true);
     }
 
+    private boolean hasPersonalLootData(Block block, Chest chest) {
+        if (lootDirectory(block).exists()) return true;
+        return chest.getPersistentDataContainer().getKeys().stream()
+                .anyMatch(key -> key.getNamespace().equals(plugin.getName().toLowerCase(java.util.Locale.ROOT)) && key.getKey().startsWith("loot_"));
+    }
+
     private boolean isPersonalLootInventory(Inventory inventory) {
-        if (!(inventory.getHolder() instanceof Chest chest) || chest.getInventory().getSize() != 27) return false;
-        return chest.getLootTable() != null;
+        if (!(inventory.getHolder() instanceof Chest chest) || chest.getInventory().getSize() != 27 || chest.getLootTable() == null) return false;
+        boolean enabled = plugin.getConfig().getBoolean("features.per-player-loot", true)
+                && plugin.getConfig().getBoolean("features.natural-loot-refill", true);
+        return enabled || hasPersonalLootData(chest.getBlock(), chest);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
