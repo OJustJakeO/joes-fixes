@@ -1,6 +1,6 @@
 # Joe's Fix's
 
-Standalone custom gameplay plugin for **Paper 26.3**, built with **Java 25**, using **GriefPrevention** for claim checks. This repository and its JAR are independent of all other plugins/projects.
+Standalone custom gameplay plugin for **Paper 26.3**, built with **Java 25** and integrated with **GriefPrevention**. It is a separate project with its own source, configuration and JAR.
 
 ## Build
 
@@ -8,64 +8,51 @@ Standalone custom gameplay plugin for **Paper 26.3**, built with **Java 25**, us
 mvn clean package
 ```
 
-Requires JDK 25 and Maven. The JAR is generated in `target/`. GitHub Actions runs a build on pushes and pull requests and uploads the resulting JAR as an artifact.
+Requires JDK 25 and Maven. The JAR is generated in `target/`. GitHub Actions compiles the plugin and uploads a build artifact.
 
-## Install
+## Install / update safely
 
-1. Download the JAR artifact from the latest successful build in the repository's **Actions** tab.
-2. Place it in your server's `plugins` directory.
-3. Restart Paper.
-4. Configure `plugins/JoesFixes/config.yml`.
+1. Stop the server cleanly.
+2. Back up your world folders and `plugins/JoesFixes/`.
+3. Replace the old JAR in `plugins/` with the new build.
+4. Start the server and inspect the console for errors.
+5. Test the custom mechanics in a copy of your world before using them on the live world.
 
-## Implemented features
+Do not replace the JAR while the server is running.
 
-### Blocks and world interactions
-- Silk-touch glow lichen (vines retain vanilla silk-touch behaviour)
-- Axe-strip mushroom caps into mushroom stems
-- Bonemeal coral blocks/fans to grow coral structures
-- Bonemeal vines and wither roses
-- Candles and pink petals can be placed unsupported
-- Crying obsidian works in manually ignited Nether portal frames
-- Cobblestone → gravel and gravel → sand stonecutter recipes
-- Sponges absorb nearby lava; wet sponges use a larger radius; sponge is consumed
-- Water cauldrons oxidize copper items by one stage per water level
-- Redstone-controlled beacons and effects disabled by an opaque block above
-- Glow berries grant glowing
-- Daytime turtle egg hatching
+## Audit update
 
-### Containers and items
-- Diamond toggles item frame visibility; slime ball toggles rotation lock
-- 54-slot barrels with persistent custom inventory storage
-- Furnace filter routes non-cookable input into the output slot when it can fit
-- Dispensers can load campfires, fill/drain cauldrons, place pumpkins and carve pumpkins
-- Named `public` containers and villagers bypass claim interaction denial
-- Natural loot chests provide independent persistent loot per player
-- Grindstone cleans NBT from shulker boxes and beehives
-- Empty maps duplicate with paper in cartography tables
-- Custom composter chances (see `CompostFeature.java` for the exact chance table)
+This review fixed or tightened several high-risk areas:
 
-### Mobs and server rules
-- Named mobs can be silenced; `baby` names prevent age-up
-- Silenced withers have their boss bar hidden
-- Protected named mobs use GriefPrevention trust checks
-- Structure respawns for shulkers, piglins, piglin brutes, evokers, vindicators, allays and desert village camels
-- Bats spawn only on Halloween and above sea level
-- Iron golem rolling cap: 10 within 112 blocks per 60 seconds
-- Prevents patrol spawns, portal-spawned zombified piglins, zombies targeting villagers and allay/shulker duplication
-- Cancels overlapping raids
-- Piston TNT movement/duper patterns are blocked
-- Growth, spread, cooking, natural mob spawning and entity block changes are paused near AFK players (EssentialsX AFK detection or `afk` metadata)
-- Villager AI is disabled in enclosed 1×1 cells and restored when opened
-- Pets owned by players offline for 60+ days can be unclaimed by right-clicking with a lead
-- Librarians can offer Swift Sneak; fishermen can offer salmon buckets
+- 54-slot barrels now use one shared inventory per barrel, serialize to block data, autosave every 5 seconds, save on plugin shutdown, refuse to open unreadable data, block breaking while viewers are using them, and preserve stored contents against explosions.
+- Personal loot inventories autosave, save on plugin shutdown, refuse to overwrite unreadable data, block chest breaking while a personal loot view is open, and protect saved personal-loot chests from explosions.
+- Double chests are left to vanilla handling by the per-player loot feature to avoid storing a combined inventory on only one half.
+- Named public containers/villagers use GriefPrevention's permission-check event instead of clearing a cancelled interaction; other plugin cancellations are preserved.
+- Custom player-driven block changes check GriefPrevention build permission. Custom dispenser edits are skipped when the target is claimed because a dispenser event has no dependable acting-player identity.
+- Copper oxidation consumes one copper block and one water level per operation, not an entire stack.
+- Custom recipes are reload-safe and removed on plugin disable.
+- Beacon evaluation is debounced; the 1×1 villager check no longer schedules scans for every physics event.
+- Special block breaking uses the player block-breaking API to preserve other protection plugins.
+- Pet unclaim is restricted to wolves, cats, parrots and horses; structure respawn checks are throttled.
+- Configuration toggles for dragon drops/monthly egg, glow berries, furnace filtering, public containers, claim integration and loot refill are honored.
 
-### Commands
+## Important test notes
+
+This build has passed the GitHub Actions compile/package workflow. That is **not** the same as a live integration test. The plugin has not been exercised against your actual server world, installed plugin versions, or all feature combinations.
+
+Before production use, test at least:
+- opening, simultaneous use, closing, restarting and breaking a 54-slot barrel;
+- personal loot chest save/reopen for two different players;
+- claim owner/trusted/untrusted interactions and public named containers;
+- portal creation, copper oxidation, bonemeal and dispenser behavior in claimed and unclaimed areas;
+- mob/structure respawns and AFK processing rules.
+
+If any saved custom inventory cannot be decoded, Joe's Fix's blocks access or breaking that container rather than intentionally overwriting the data. Keep regular backups regardless.
+
+## Commands
+
 - `/joesfixes reload` — reload config (`joesfixes.admin`)
 - `/sneakclickmending` — toggle sneak-right-click repair using XP (`joesfixes.mending`)
 - `/iwanttobreakthisblock` — break a configured special block while inside your own claim (`joesfixes.specialbreak`)
 
 The special-break block list is configurable under `special-break.blocks`.
-
-## Development status
-
-The code is compiling through GitHub Actions. It is still a development build and needs live gameplay testing on a Paper 26.3 test server before being considered production-ready. Some mechanics use Bukkit/Paper events and claim API reflection, so please test with your exact GriefPrevention build and world settings.
