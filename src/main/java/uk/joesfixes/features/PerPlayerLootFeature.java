@@ -149,6 +149,11 @@ public final class PerPlayerLootFeature implements Listener {
             return;
         }
         if (chest.getInventory().getSize() != 27 || chest.getLootTable() == null) return;
+        if (hasUnreadablePersonalLoot(event.getBlock(), chest)) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This chest has unreadable personal-loot data; breaking it is blocked to prevent loss.");
+            return;
+        }
         String prefix = event.getBlock().getWorld().getUID() + ":" + event.getBlock().getX() + ":" + event.getBlock().getY() + ":" + event.getBlock().getZ() + ":";
         for (Map.Entry<String, PlayerLootHolder> entry : active.entrySet()) {
             if (!entry.getKey().startsWith(prefix)) continue;
@@ -163,6 +168,25 @@ public final class PerPlayerLootFeature implements Listener {
                 return;
             }
         }
+    }
+
+    private boolean hasUnreadablePersonalLoot(Block block, Chest chest) {
+        File directory = lootDirectory(block);
+        if (directory.exists()) {
+            File[] files = directory.listFiles((dir, name) -> name.endsWith(".dat"));
+            if (files == null) return true;
+            for (File file : files) {
+                Inventory test = Bukkit.createInventory(null, 27);
+                if (!loadFile(file, test)) return true;
+            }
+        }
+        for (NamespacedKey key : chest.getPersistentDataContainer().getKeys()) {
+            if (!key.getNamespace().equals(plugin.getName().toLowerCase(java.util.Locale.ROOT)) || !key.getKey().startsWith("loot_")) continue;
+            byte[] bytes = chest.getPersistentDataContainer().get(key, PersistentDataType.BYTE_ARRAY);
+            Inventory test = Bukkit.createInventory(null, 27);
+            if (bytes == null || !load(bytes, test)) return true;
+        }
+        return false;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
