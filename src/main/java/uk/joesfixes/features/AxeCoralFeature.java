@@ -60,7 +60,7 @@ public final class AxeCoralFeature implements Listener {
             }
             placed++;
         }
-        held.setAmount(held.getAmount() - 1);
+        if (placed > 0) held.setAmount(held.getAmount() - 1);
         clicked.getWorld().playEffect(clicked.getLocation(), org.bukkit.Effect.BONE_MEAL_USE, 0);
     }
 
