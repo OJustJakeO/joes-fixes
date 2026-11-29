@@ -20,6 +20,7 @@ import uk.joesfixes.features.PerPlayerLootFeature;
 import uk.joesfixes.features.PlacementFeatures;
 import uk.joesfixes.features.PortalFeature;
 import uk.joesfixes.features.RecipeFeatures;
+import uk.joesfixes.features.ServerRestrictions;
 import uk.joesfixes.features.SpawnRules;
 import uk.joesfixes.features.StructureRespawnFeature;
 import uk.joesfixes.features.TurtleDayFeature;
@@ -46,6 +47,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new StructureRespawnFeature(this), this);
         getServer().getPluginManager().registerEvents(new PerPlayerLootFeature(this), this);
         getServer().getPluginManager().registerEvents(new MiscFeatures(this), this);
+        getServer().getPluginManager().registerEvents(new ServerRestrictions(this), this);
         TurtleDayFeature turtleFeature = new TurtleDayFeature(this);
         getServer().getPluginManager().registerEvents(turtleFeature, this);
         turtleFeature.scanLoadedChunks();
