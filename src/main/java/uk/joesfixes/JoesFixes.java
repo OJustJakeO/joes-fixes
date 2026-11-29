@@ -25,6 +25,7 @@ import uk.joesfixes.features.ServerRestrictions;
 import uk.joesfixes.features.SpawnRules;
 import uk.joesfixes.features.StructureRespawnFeature;
 import uk.joesfixes.features.TurtleDayFeature;
+import uk.joesfixes.features.VillagerAIRestriction;
 import uk.joesfixes.features.WorldFeatures;
 
 public final class JoesFixes extends JavaPlugin {
@@ -50,6 +51,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new MiscFeatures(this), this);
         getServer().getPluginManager().registerEvents(new ServerRestrictions(this), this);
         getServer().getPluginManager().registerEvents(new AxeCoralFeature(this), this);
+        getServer().getPluginManager().registerEvents(new VillagerAIRestriction(this), this);
         TurtleDayFeature turtleFeature = new TurtleDayFeature(this);
         getServer().getPluginManager().registerEvents(turtleFeature, this);
         turtleFeature.scanLoadedChunks();
