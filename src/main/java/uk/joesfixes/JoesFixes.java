@@ -7,7 +7,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
 import uk.joesfixes.features.CoreFeatures;
+import uk.joesfixes.features.DragonFeature;
 import uk.joesfixes.features.RecipeFeatures;
+import uk.joesfixes.features.SpawnRules;
 import uk.joesfixes.features.WorldFeatures;
 
 public final class JoesFixes extends JavaPlugin {
@@ -18,6 +20,8 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new CompostFeature(this), this);
         getServer().getPluginManager().registerEvents(new ClaimFeatures(this), this);
         getServer().getPluginManager().registerEvents(new WorldFeatures(this), this);
+        getServer().getPluginManager().registerEvents(new DragonFeature(this), this);
+        getServer().getPluginManager().registerEvents(new SpawnRules(this), this);
         RecipeFeatures.register(this);
         getLogger().info("Joe's Fix's enabled for Paper 26.3.");
     }
