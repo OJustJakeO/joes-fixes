@@ -12,6 +12,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.inventory.CookingRecipe;
+import org.bukkit.inventory.CampfireRecipe;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -112,7 +113,7 @@ public final class DispenserFeatures implements Listener {
         Iterator<org.bukkit.inventory.Recipe> iterator = Bukkit.recipeIterator();
         while (iterator.hasNext()) {
             org.bukkit.inventory.Recipe recipe = iterator.next();
-            if (recipe instanceof CookingRecipe<?> cooking && cooking.getInputChoice().test(input)) return cooking.getResult().clone();
+            if (recipe instanceof CampfireRecipe campfire && campfire.getInputChoice().test(input)) return campfire.getResult().clone();
         }
         return null;
     }
