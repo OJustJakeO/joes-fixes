@@ -58,13 +58,11 @@ public final class StructureRespawnFeature implements Listener {
         long last = structure.getPersistentDataContainer().getOrDefault(lastRespawnKey, PersistentDataType.LONG, 0L);
         if (now - last < interval) return;
         BoundingBox box = structure.getBoundingBox();
-        boolean spawnedAny = false;
         for (EntityType type : types) {
             if (hasEntity(world, box, type)) continue;
             Location spawn = findSpawnLocation(world, box);
             if (spawn == null) continue;
             world.spawnEntity(spawn, type);
-            spawnedAny = true;
         }
         // Persist the check time even when no spawn was possible, preventing repeated scans/spawn attempts on every chunk load.
         structure.getPersistentDataContainer().set(lastRespawnKey, PersistentDataType.LONG, now);
