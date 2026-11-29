@@ -10,6 +10,12 @@ commands:
     description: Joe's Fix's administration command
     usage: /joesfixes reload
     permission: joesfixes.admin
+  sneakclickmending:
+    description: Toggle sneak-click mending
+    usage: /sneakclickmending
+    permission: joesfixes.mending
 permissions:
   joesfixes.admin:
     default: op
+  joesfixes.mending:
+    default: true
