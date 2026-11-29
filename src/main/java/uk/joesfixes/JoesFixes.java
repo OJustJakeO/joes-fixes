@@ -1,0 +1,30 @@
+package uk.joesfixes;
+
+import org.bukkit.ChatColor;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class JoesFixes extends JavaPlugin {
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        getLogger().info("Joe's Fix's enabled. Paper 26.3 target.");
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!command.getName().equalsIgnoreCase("joesfixes")) return false;
+        if (!sender.hasPermission("joesfixes.admin")) {
+            sender.sendMessage(ChatColor.RED + "You do not have permission.");
+            return true;
+        }
+        if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
+            reloadConfig();
+            sender.sendMessage(ChatColor.GREEN + "Joe's Fix's configuration reloaded.");
+            return true;
+        }
+        sender.sendMessage(ChatColor.YELLOW + "Usage: /joesfixes reload");
+        return true;
+    }
+}
