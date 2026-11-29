@@ -35,7 +35,8 @@ public final class SpawnRules implements Listener {
         if (entity instanceof org.bukkit.entity.Bat) {
             LocalDate date = LocalDate.now();
             boolean halloween = date.getMonthValue() == 10 && date.getDayOfMonth() == 31;
-            if (!halloween || event.getLocation().getY() <= event.getLocation().getWorld().getSeaLevel()) {
+            boolean halloweenOnly = plugin.getConfig().getBoolean("features.halloween-bats-only", true);
+            if (event.getLocation().getY() <= event.getLocation().getWorld().getSeaLevel() || (halloweenOnly && !halloween)) {
                 event.setCancelled(true);
             }
             return;
@@ -50,11 +51,14 @@ public final class SpawnRules implements Listener {
         }
         if (entity instanceof IronGolem) {
             long now = System.currentTimeMillis();
+            long windowMillis = Math.max(1L, plugin.getConfig().getLong("limits.iron-golems.window-seconds", 60L)) * 1000L;
+            double radius = Math.max(1.0, plugin.getConfig().getDouble("limits.iron-golems.radius", 112.0));
+            int cap = Math.max(1, plugin.getConfig().getInt("limits.iron-golems.amount", 10));
             Iterator<GolemSpawn> iterator = recentGolems.iterator();
-            while (iterator.hasNext()) if (now - iterator.next().time() > 60_000L) iterator.remove();
+            while (iterator.hasNext()) if (now - iterator.next().time() > windowMillis) iterator.remove();
             long withinRadius = recentGolems.stream().filter(record -> record.location().getWorld().equals(event.getLocation().getWorld())
-                    && record.location().distanceSquared(event.getLocation()) <= 112.0 * 112.0).count();
-            if (withinRadius >= 10) {
+                    && record.location().distanceSquared(event.getLocation()) <= radius * radius).count();
+            if (withinRadius >= cap) {
                 event.setCancelled(true);
                 return;
             }
