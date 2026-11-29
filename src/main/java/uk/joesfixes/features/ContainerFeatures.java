@@ -67,7 +67,10 @@ public final class ContainerFeatures implements Listener {
             Inventory inventory = Bukkit.createInventory(holder, 54,
                     Component.text(barrel.getCustomName() == null ? "Large Barrel" : barrel.getCustomName()));
             holder.setInventory(inventory);
-            byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
+            byte[] storedBytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
+            boolean committedExternal = isExternalMarker(storedBytes);
+            boolean stagedFile = barrelFile(block).exists();
+            byte[] bytes = storedBytes;
             try { bytes = loadBarrelData(block, bytes); }
             catch (IOException ex) {
                 plugin.getLogger().severe("Could not read external large barrel data at " + block.getLocation() + ": " + ex.getMessage());
@@ -80,7 +83,7 @@ public final class ContainerFeatures implements Listener {
                     event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "This barrel's saved data could not be read. Please contact an administrator; its contents were preserved.");
                     return;
                 }
-                if (hasItems(barrel.getInventory().getContents())) {
+                if ((!stagedFile || committedExternal) && hasItems(barrel.getInventory().getContents())) {
                     List<ItemStack> overflow = addNonEmpty(inventory, barrel.getInventory().getContents());
                     if (!overflow.isEmpty()) {
                         plugin.getLogger().severe("Barrel has both saved and native contents that do not fit; refusing to open at " + block.getLocation());
@@ -148,7 +151,10 @@ public final class ContainerFeatures implements Listener {
         if (event.getBlock().getType() != Material.BARREL || !(event.getBlock().getState() instanceof Barrel barrel)) return;
         String key = key(event.getBlock());
         LargeBarrelHolder holder = openBarrels.get(key);
-        byte[] bytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
+        byte[] storedBytes = barrel.getPersistentDataContainer().get(barrelContentsKey, PersistentDataType.BYTE_ARRAY);
+        boolean committedExternal = isExternalMarker(storedBytes);
+        boolean stagedFile = barrelFile(event.getBlock()).exists();
+        byte[] bytes = storedBytes;
         try { bytes = loadBarrelData(event.getBlock(), bytes); }
         catch (IOException ex) { return; }
         if (holder == null && bytes == null) return;
@@ -156,7 +162,8 @@ public final class ContainerFeatures implements Listener {
         Inventory contents = Bukkit.createInventory(null, 54);
         if (holder != null) contents.setContents(holder.getInventory().getContents().clone());
         else if (!deserialize(bytes, contents)) return;
-        List<ItemStack> overflowItems = addNonEmpty(contents, barrel.getInventory().getContents());
+        List<ItemStack> overflowItems = (!stagedFile || committedExternal)
+                ? addNonEmpty(contents, barrel.getInventory().getContents()) : new java.util.ArrayList<>();
 
         event.setDropItems(false);
         plugin.getServer().getScheduler().runTask(plugin, () -> {
