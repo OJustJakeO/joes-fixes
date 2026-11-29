@@ -58,7 +58,7 @@ public final class BeaconFeature implements Listener {
             beacon.setPrimaryEffect(null);
             beacon.setSecondaryEffect(null);
             beacon.update(true, false);
-        } else if (controlled && powered) {
+        } else if (!controlled || powered) {
             String primary = pdc.get(savedPrimaryKey, PersistentDataType.STRING);
             String secondary = pdc.get(savedSecondaryKey, PersistentDataType.STRING);
             PotionEffectType primaryType = primary == null ? null : PotionEffectType.getByName(primary);
