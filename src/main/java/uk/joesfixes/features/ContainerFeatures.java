@@ -39,7 +39,6 @@ import java.util.List;
 import java.util.Map;
 
 public final class ContainerFeatures implements Listener {
-    private static final int MAX_INLINE_BARREL_BYTES = 512 * 1024;
     private static final int MAX_BARREL_FILE_BYTES = 16 * 1024 * 1024;
     private static final byte[] EXTERNAL_MARKER = "JFX_BARREL_EXTERNAL_54_V1".getBytes(StandardCharsets.UTF_8);
     private final JavaPlugin plugin;
@@ -214,13 +213,11 @@ public final class ContainerFeatures implements Listener {
                 plugin.getLogger().severe("Large barrel data exceeds the 16 MiB safety limit at " + holder.getBlock().getLocation() + "; keeping inventory in memory and refusing to write chunk data.");
                 return false;
             }
-            boolean external = serialized.length > MAX_INLINE_BARREL_BYTES;
-            // Stage every save atomically outside chunk NBT first; this also survives a failed block-state update.
+            // Keep the full inventory out of chunk NBT. Only a small marker is stored on the barrel block.
             writeBarrelFile(holder.getBlock(), serialized);
-            barrel.getPersistentDataContainer().set(barrelContentsKey, PersistentDataType.BYTE_ARRAY, external ? EXTERNAL_MARKER : serialized);
+            barrel.getPersistentDataContainer().set(barrelContentsKey, PersistentDataType.BYTE_ARRAY, EXTERNAL_MARKER);
             barrel.getInventory().clear();
             boolean updated = barrel.update(true, false);
-            if (updated && !external) deleteBarrelFile(holder.getBlock());
             return updated;
         } catch (IOException ex) {
             plugin.getLogger().severe("Could not save 54-slot barrel inventory at " + holder.getBlock().getLocation() + ": " + ex.getMessage());
