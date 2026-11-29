@@ -64,6 +64,12 @@ public final class CoreFeatures implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventLockedFrameRotationEntity(PlayerInteractEntityEvent event) {
+        if (!(event.getRightClicked() instanceof org.bukkit.entity.ItemFrame frame)) return;
+        if (frame.getPersistentDataContainer().has(lockedFrameRotation, PersistentDataType.BYTE)) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void preventLockedFrameRotation(PlayerInteractEvent event) {
         Block clicked = event.getClickedBlock();
         if (clicked == null || !clicked.getType().name().contains("ITEM_FRAME")) return;
