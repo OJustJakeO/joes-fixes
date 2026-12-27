@@ -1,7 +1,7 @@
 name: JoesFixes
 version: '${project.version}'
 main: uk.joesfixes.JoesFixes
-api-version: '26.3'
+api-version: '26.4.1'
 description: A collection of custom gameplay fixes and server rules.
 author: Joe
 softdepend: [GriefPrevention]

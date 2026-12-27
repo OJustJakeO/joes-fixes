@@ -1,6 +1,6 @@
 # Joe's Fix's
 
-Standalone custom gameplay plugin for **Paper 26.3**, built with **Java 25** and integrated with **GriefPrevention**. It is a separate project with its own source, configuration and JAR.
+Standalone custom gameplay plugin for **Paper 26.4.1**, built with **Java 25** and integrated with **GriefPrevention**. It is a separate project with its own source, configuration and JAR.
 
 ## Build
 
@@ -38,7 +38,7 @@ This review fixed or tightened several high-risk areas:
 
 ## Important test notes
 
-This build has passed the GitHub Actions compile/package workflow. That is **not** the same as a live integration test. The plugin has not been exercised against your actual server world, installed plugin versions, or all feature combinations.
+This build targets Paper 26.4.1 and must pass the GitHub Actions compile/package workflow before testing. Paper 26.4.1 is currently documented as an alpha API build; treat this as a compatibility test, not a stable production release. That is **not** the same as a live integration test. The plugin has not been exercised against your actual server world, installed plugin versions, or all feature combinations.
 
 Before production use, test at least:
 - opening, simultaneous use, closing, restarting and breaking a 54-slot barrel;
