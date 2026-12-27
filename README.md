@@ -12,13 +12,22 @@ Requires JDK 25 and Maven. The JAR is generated in `target/`. GitHub Actions com
 
 ## Install / update safely
 
-1. Stop the server cleanly.
-2. Back up your world folders and `plugins/JoesFixes/`.
-3. Replace the old JAR in `plugins/` with the new build.
-4. Start the server and inspect the console for errors.
-5. Test the custom mechanics in a copy of your world before using them on the live world.
+1. For the first installation, stop the server, back up your world folders and `plugins/JoesFixes/`, then place the JAR in `plugins/`.
+2. The updater checks the latest **full GitHub release** every 6 hours by default. It ignores drafts and pre-releases.
+3. Downloads are limited to 64 MiB and must match GitHub's published SHA-256 asset digest. The JAR's embedded plugin version is checked before staging.
+4. A verified newer JAR is staged in Paper's configured plugin update folder for the next normal restart. The running JAR is never replaced live.
+5. One rolling backup of the previous JAR is kept at `plugins/JoesFixes/backup/previous.jar`.
+6. The first OP (or `joesfixes.admin`) to join after a download receives a one-time chat notice that the update is ready and a restart is needed.
 
-Do not replace the JAR while the server is running.
+The updater is enabled by default. Set `updater.enabled: false` in `plugins/JoesFixes/config.yml` to disable it, or change `updater.check-interval-hours` (minimum 1). The first updater-capable version must be installed manually because older versions cannot update themselves.
+
+## Automatic updater
+
+- Polls GitHub's latest non-draft, non-prerelease release (full releases only).
+- Requires the release JAR to have a valid GitHub SHA-256 digest and verifies the downloaded bytes before staging.
+- Inspects the downloaded `plugin.yml` and stages only a strictly newer semantic version.
+- Uses Paper's configured update folder, preserving the current JAR until restart; keeps one rolling backup.
+- Persists a pending notification and tells the first joining operator/admin once per downloaded update.
 
 ## Audit update
 

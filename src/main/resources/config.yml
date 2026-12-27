@@ -1,4 +1,8 @@
 # Joe's Fix's configuration
+updater:
+  enabled: true
+  check-interval-hours: 6
+
 features:
   glow-berries-glowing: true
   named-mob-silencing: true
