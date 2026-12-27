@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>uk.joesfixes</groupId>
   <artifactId>joes-fixes</artifactId>
-  <version>0.2.1-26.4.1-test</version>
+  <version>0.2.2</version>
   <name>Joe's Fix's</name>
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
@@ -17,7 +17,7 @@
       <groupId>io.papermc.paper</groupId><artifactId>paper-api</artifactId>
       <version>${paper.version}</version><scope>provided</scope>
     </dependency>
-  </dependencies>
+    <dependency>\n      <groupId>com.google.code.gson</groupId><artifactId>gson</artifactId>\n      <version>2.13.1</version><scope>provided</scope>\n    </dependency>\n  </dependencies>
   <build>
     <resources>
       <resource><directory>src/main/resources</directory><filtering>true</filtering></resource>
