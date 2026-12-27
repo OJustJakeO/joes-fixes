@@ -8,7 +8,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.*;
 import java.net.HttpURLConnection;
@@ -63,7 +62,7 @@ public final class UpdateManager implements Listener {
             for (int i = 0; i < assets.size(); i++) {
                 JsonObject asset = assets.get(i).getAsJsonObject();
                 String name = asset.get("name").getAsString();
-                if (!name.toLowerCase().endsWith(".jar")) continue;
+                if (!name.toLowerCase().startsWith("joes-fixes") || !name.toLowerCase().endsWith(".jar")) continue;
                 String digest = asset.has("digest") && !asset.get("digest").isJsonNull()
                         ? asset.get("digest").getAsString() : "";
                 if (!digest.matches("sha256:[0-9a-fA-F]{64}")) {
@@ -71,6 +70,10 @@ public final class UpdateManager implements Listener {
                     return;
                 }
                 String downloadUrl = asset.get("browser_download_url").getAsString();
+                if (!downloadUrl.startsWith("https://github.com/OJustJakeO/joes-fixes/releases/download/")) {
+                    plugin.getLogger().warning("Refusing an update asset URL outside the official GitHub release path.");
+                    return;
+                }
                 downloadAndStage(downloadUrl, digest.substring("sha256:".length()), tag);
                 return;
             }
@@ -130,11 +133,10 @@ public final class UpdateManager implements Listener {
             Files.createDirectories(backupDir.toPath());
             Path backupTemp = Files.createTempFile(backupDir.toPath(), "previous-", ".tmp");
             Files.copy(currentJar.toPath(), backupTemp, StandardCopyOption.REPLACE_EXISTING);
-            Files.move(backupTemp, new File(backupDir, "previous.jar").toPath(),
-                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            moveReplace(backupTemp, new File(backupDir, "previous.jar").toPath());
 
             Path destination = new File(updateFolder, currentJar.getName()).toPath();
-            Files.move(temp, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            moveReplace(temp, destination);
             staged = true;
             savePendingNotification(downloadedVersion);
             plugin.getLogger().info("Verified Joe's Fix's " + downloadedVersion + " and staged it for the next server restart.");
@@ -143,13 +145,28 @@ public final class UpdateManager implements Listener {
         }
     }
 
+    private void moveReplace(Path source, Path destination) throws IOException {
+        try {
+            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
     private String readPluginVersion(Path jarPath) throws IOException {
         try (JarFile jar = new JarFile(jarPath.toFile())) {
             JarEntry entry = jar.getJarEntry("plugin.yml");
             if (entry == null) throw new IOException("Downloaded JAR has no plugin.yml");
             try (Reader reader = new InputStreamReader(jar.getInputStream(entry), StandardCharsets.UTF_8)) {
-                String version = YamlConfiguration.loadConfiguration(new StringReader(readAll(reader))).getString("version");
-                if (version == null || version.isBlank()) throw new IOException("Downloaded JAR has no plugin version");
+                YamlConfiguration metadata = YamlConfiguration.loadConfiguration(new StringReader(readAll(reader)));
+                if (!"JoesFixes".equals(metadata.getString("name"))
+                        || !"uk.joesfixes.JoesFixes".equals(metadata.getString("main"))) {
+                    throw new IOException("Downloaded JAR is not Joe's Fix's");
+                }
+                String version = metadata.getString("version");
+                if (version == null || !version.matches("\\d+\\.\\d+\\.\\d+.*")) {
+                    throw new IOException("Downloaded JAR has no valid plugin version");
+                }
                 return version;
             }
         }
@@ -201,8 +218,12 @@ public final class UpdateManager implements Listener {
                 properties.load(in);
                 if (!Boolean.parseBoolean(properties.getProperty("pending", "false"))) return;
                 String version = properties.getProperty("version", "a new version");
-                player.sendMessage("§6[Joe's Fix's] §aVersion " + version
-                        + " has been downloaded and is ready. Restart the server to install it.");
+                if (version.equals(plugin.getDescription().getVersion())) {
+                    player.sendMessage("§6[Joe's Fix's] §aVersion " + version + " has been installed successfully.");
+                } else {
+                    player.sendMessage("§6[Joe's Fix's] §aVersion " + version
+                            + " has been downloaded and is ready. Restart the server to install it.");
+                }
                 properties.setProperty("pending", "false");
                 try (OutputStream out = Files.newOutputStream(notificationFile.toPath())) {
                     properties.store(out, "Joe's Fix's update notification");
