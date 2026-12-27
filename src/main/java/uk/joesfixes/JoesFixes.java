@@ -9,6 +9,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import uk.joesfixes.commands.SpecialBreakCommand;
 import uk.joesfixes.features.AxeCoralFeature;
 import uk.joesfixes.features.BeaconFeature;
+import uk.joesfixes.features.BrandingFeature;
 import uk.joesfixes.features.ClaimFeatures;
 import uk.joesfixes.features.CompostFeature;
 import uk.joesfixes.features.ContainerFeatures;
@@ -40,6 +41,7 @@ public final class JoesFixes extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        getServer().getPluginManager().registerEvents(new BrandingFeature(this), this);
         coreFeatures = new CoreFeatures(this);
         getServer().getPluginManager().registerEvents(coreFeatures, this);
         coreFeatures.scanLoadedMobs();
@@ -72,7 +74,7 @@ public final class JoesFixes extends JavaPlugin {
         getServer().getPluginManager().registerEvents(mendingFeature, this);
         specialBreakCommand = new SpecialBreakCommand(this);
         RecipeFeatures.register(this);
-        getLogger().info("Joe's Fix's enabled for Paper 26.3.");
+        getLogger().info(getName() + " " + getDescription().getVersion() + " enabled.");
     }
 
     @Override
