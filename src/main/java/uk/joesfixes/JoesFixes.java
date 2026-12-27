@@ -37,10 +37,12 @@ public final class JoesFixes extends JavaPlugin {
     private PerPlayerLootFeature perPlayerLootFeature;
     private VillagerAIRestriction villagerAIRestriction;
     private CoreFeatures coreFeatures;
+    private UpdateManager updateManager;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        updateManager = new UpdateManager(this);
         getServer().getPluginManager().registerEvents(new BrandingFeature(this), this);
         coreFeatures = new CoreFeatures(this);
         getServer().getPluginManager().registerEvents(coreFeatures, this);
@@ -75,6 +77,10 @@ public final class JoesFixes extends JavaPlugin {
         specialBreakCommand = new SpecialBreakCommand(this);
         RecipeFeatures.register(this);
         getLogger().info(getName() + " " + getDescription().getVersion() + " enabled.");
+    }
+
+    public java.io.File getPluginJar() {
+        return getFile();
     }
 
     @Override
