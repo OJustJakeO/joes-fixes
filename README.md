@@ -13,7 +13,7 @@ Requires JDK 25 and Maven. The JAR is generated in `target/`. GitHub Actions com
 ## Install / update safely
 
 1. For the first installation, stop the server, back up your world folders and `plugins/JoesFixes/`, then place the JAR in `plugins/`.
-2. The updater checks the latest **full GitHub release** every 6 hours by default. It ignores drafts and pre-releases.
+2. The updater checks the latest eligible GitHub release every 6 hours by default. It ignores drafts and includes pre-releases by default (`updater.include-prereleases: true`) so beta builds can update. Set that option to `false` to follow full releases only.
 3. Downloads are limited to 64 MiB and must match GitHub's published SHA-256 asset digest. The JAR's embedded plugin version is checked before staging.
 4. A verified newer JAR is staged in Paper's configured plugin update folder for the next normal restart. The running JAR is never replaced live.
 5. One rolling backup of the previous JAR is kept at `plugins/JoesFixes/backup/previous.jar`.
@@ -23,7 +23,7 @@ The updater is enabled by default. Set `updater.enabled: false` in `plugins/Joes
 
 ## Automatic updater
 
-- Polls GitHub's latest non-draft, non-prerelease release (full releases only).
+- Polls GitHub's newest non-draft eligible release; pre-releases are included by default for the beta channel and can be disabled in config.
 - Requires the release JAR to have a valid GitHub SHA-256 digest and verifies the downloaded bytes before staging.
 - Inspects the downloaded `plugin.yml` and stages only a strictly newer semantic version.
 - Uses Paper's configured update folder, preserving the current JAR until restart; keeps one rolling backup.
