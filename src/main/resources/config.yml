@@ -2,6 +2,7 @@
 updater:
   enabled: true
   check-interval-hours: 6
+  include-prereleases: true
 
 features:
   glow-berries-glowing: true
