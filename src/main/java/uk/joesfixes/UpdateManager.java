@@ -21,7 +21,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 public final class UpdateManager implements Listener {
-    private static final String RELEASE_API = "https://api.github.com/repos/OJustJakeO/joes-fixes/releases/latest";
+    private static final String RELEASE_API = "https://api.github.com/repos/OJustJakeO/joes-fixes/releases?per_page=20";
     private static final long MAX_JAR_BYTES = 64L * 1024L * 1024L;
     private final JoesFixes plugin;
     private final File notificationFile;
@@ -51,11 +51,20 @@ public final class UpdateManager implements Listener {
                 plugin.getLogger().warning("Update check returned HTTP " + connection.getResponseCode() + ".");
                 return;
             }
-            JsonObject release;
+            JsonArray releases;
             try (Reader reader = new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8)) {
-                release = JsonParser.parseReader(reader).getAsJsonObject();
+                releases = JsonParser.parseReader(reader).getAsJsonArray();
             }
-            if (release.get("draft").getAsBoolean() || release.get("prerelease").getAsBoolean()) return;
+            boolean allowPrereleases = plugin.getConfig().getBoolean("updater.include-prereleases", true);
+            JsonObject release = null;
+            for (int r = 0; r < releases.size(); r++) {
+                JsonObject candidate = releases.get(r).getAsJsonObject();
+                if (candidate.get("draft").getAsBoolean()) continue;
+                if (candidate.get("prerelease").getAsBoolean() && !allowPrereleases) continue;
+                release = candidate;
+                break;
+            }
+            if (release == null) return;
             String tag = release.get("tag_name").getAsString();
             JsonArray assets = release.getAsJsonArray("assets");
             if (assets == null) return;
@@ -181,19 +190,32 @@ public final class UpdateManager implements Listener {
     }
 
     private int compareVersions(String left, String right) {
-        int[] a = versionParts(left), b = versionParts(right);
+        String[] a = left.trim().replaceFirst("^[vV]", "").split("-", 2);
+        String[] b = right.trim().replaceFirst("^[vV]", "").split("-", 2);
+        int[] coreA = numericCore(a[0]), coreB = numericCore(b[0]);
         for (int i = 0; i < 3; i++) {
-            int compare = Integer.compare(a[i], b[i]);
+            int compare = Integer.compare(coreA[i], coreB[i]);
             if (compare != 0) return compare;
         }
-        return 0;
+        if (a.length == 1 && b.length == 1) return 0;
+        if (a.length == 1) return 1;
+        if (b.length == 1) return -1;
+        String[] preA = a[1].split("\\."), preB = b[1].split("\\.");
+        for (int i = 0; i < Math.min(preA.length, preB.length); i++) {
+            boolean numA = preA[i].matches("\\d+"), numB = preB[i].matches("\\d+");
+            int compare;
+            if (numA && numB) compare = new java.math.BigInteger(preA[i]).compareTo(new java.math.BigInteger(preB[i]));
+            else if (numA != numB) compare = numA ? -1 : 1;
+            else compare = preA[i].compareTo(preB[i]);
+            if (compare != 0) return compare;
+        }
+        return Integer.compare(preA.length, preB.length);
     }
 
-    private int[] versionParts(String value) {
+    private int[] numericCore(String value) {
         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("^(?:v)?(\\d+)\\.(\\d+)\\.(\\d+)")
-                .matcher(value.trim());
-        if (!matcher.find()) return new int[]{0, 0, 0};
+                .compile("^(\\d+)\\.(\\d+)\\.(\\d+)$").matcher(value);
+        if (!matcher.matches()) return new int[]{0, 0, 0};
         return new int[]{Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)),
                 Integer.parseInt(matcher.group(3))};
     }
